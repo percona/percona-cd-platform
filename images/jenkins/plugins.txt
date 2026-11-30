@@ -95,7 +95,7 @@ conditional-buildstep:1.5.0
 # REP 2.1 (TIER 8): chart-mandatory JCasC engine. Pin is a plausible
 # 2.541.3-compatible version; CI MUST regenerate plugins.effective.txt against
 # the 2.541.3 base and re-pin if the resolver disagrees. See README.md "CI".
-configuration-as-code:2081.v2d0940662a_34
+configuration-as-code:2151.va_012b_08f3cc4
 copyartifact:795.ve8e151429b_27
 credentials:1511.v2e3cb_0008ef0
 credentials-binding:728.v902a_273b_8947
@@ -183,6 +183,7 @@ mina-sshd-api-scp:2.16.0-167.va_269f38cc024
 momentjs:1.1.1
 monitoring:2.6.0
 netty-api:4.1.130.Final-21.v5a_db_3eb_ea_034
+nimbus-jose-jwt-api:10.11-15.v24b_c5b_fddeb_d
 node-iterator-api:72.vc90e81737df1
 nodelabelparameter:851.vd94e5048d321
 okhttp-api:4.12.0-195.vc02552c04ffd

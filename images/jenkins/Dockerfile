@@ -1,9 +1,9 @@
-# Base: Jenkins LTS 2.568.3 on Java 21. Pinned BY DIGEST so an
+# Base: Jenkins LTS 2.580.3 on Java 21. Pinned BY DIGEST so an
 # upstream re-push of the same tag cannot change our base. Multi-arch INDEX
 # digest (carries linux/amd64 + linux/arm64) so the one pin builds both platforms.
 # Obtain/refresh with:
-#   docker buildx imagetools inspect jenkins/jenkins:2.568.3-lts-jdk21 --format '{{.Manifest.Digest}}'
-# 2.568.3 carries the 2026-06-10, 2026-08-05 and 2026-09-02 core security batches
+#   docker buildx imagetools inspect jenkins/jenkins:2.580.3-lts-jdk21 --format '{{.Manifest.Digest}}'
+# 2.580.3 carries the 2026-06-10, 2026-08-05, 2026-09-02 and 2026-10-28 core security batches
 # (CVE-2026-53435..53442, CVE-2026-70426..70430, CVE-2026-84645..84657), never backported
 # to 2.541.x. Since 2.555.1 the controller AND the agent remoting JVMs require
 # Java 21 or 25; this image line has run Java 21 since the 2.541.3-jdk21 pin.
