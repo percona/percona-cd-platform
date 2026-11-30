@@ -1,10 +1,12 @@
 # Owner: platform
 # Shared PINNED Amazon Linux 2023 AMI sources (x86_64 minimal + arm64).
 #
-# One release string drives the whole fleet: every Jenkins master and every
-# Graviton worker fleet resolves the SAME AL2023 build, in its own region.
-# The lookup is an EXACT name match, so a new AWS release changes nothing
-# until `al2023_release` below is bumped deliberately.
+# Two release strings: `al2023_master_release` drives every Jenkins master and
+# `al2023_release` drives every Graviton worker fleet, each resolving the same
+# build in every region. The masters move with a core upgrade (one instance
+# replacement each), the workers move on their own with a canary. The lookup
+# is an EXACT name match, so a new AWS release changes nothing until a release
+# string below is bumped deliberately.
 #
 # Why pinned and not "latest": the previous sources resolved "latest" at PLAN
 # time (an `ami-amazon-linux-latest` SSM parameter for the masters,
@@ -15,8 +17,10 @@
 # such a roll in July. Pinning makes the image a reviewed, one-line change with
 # its own plan, and keeps every other plan honest.
 #
-# To bump: change `al2023_release`, plan, and treat the worker roll as a change
-# needing a canary, not a routine apply.
+# To bump the workers: change `al2023_release`, plan, and treat the worker roll
+# as a change needing a canary, not a routine apply. To bump the masters:
+# change `al2023_master_release`. Running masters pick it up only on their next
+# instance replacement.
 #
 # Minimal (not standard) AL2023 for the masters: the module user-data
 # yum-installs everything the master needs (java-17, jenkins, git, aws-cli,
@@ -39,9 +43,10 @@
 # withdraws that build.
 
 locals {
-  al2023_release = "2023.12.20260909.0"
+  al2023_master_release = "2023.12.20261127.0"
+  al2023_release        = "2023.12.20260909.0"
 
-  al2023_minimal_name = "al2023-ami-minimal-${local.al2023_release}-kernel-6.1-x86_64"
+  al2023_minimal_name = "al2023-ami-minimal-${local.al2023_master_release}-kernel-6.1-x86_64"
   al2023_arm64_name   = "al2023-ami-${local.al2023_release}-kernel-6.1-arm64"
 }
 
