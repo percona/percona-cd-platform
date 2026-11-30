@@ -50,8 +50,10 @@ module "gha_claude_bedrock_example" {
   role_name_prefix = "${local.cluster_name}-"
   description      = "Assumed by the inference.yml workflow on main of the public nogueiraanderson/claude-bedrock-github-actions repo via OIDC, to call Claude on Bedrock with boto3 and Claude Code."
 
+  # The repo uses GitHub's immutable subject, which carries the owner and
+  # repo IDs, so a renamed or re-created repo with the same name does not match.
   subject_claims = [
-    "repo:nogueiraanderson/claude-bedrock-github-actions:ref:refs/heads/main",
+    "repo:nogueiraanderson@212360398/claude-bedrock-github-actions@1478211954:ref:refs/heads/main",
   ]
   workflow_refs = [
     "nogueiraanderson/claude-bedrock-github-actions/.github/workflows/inference.yml@refs/heads/main",
