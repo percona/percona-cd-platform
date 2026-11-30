@@ -35,7 +35,7 @@ module "pxb" {
   master_profile          = "eks_observability"
   ssh_allowed_cidrs       = local.master_ssh_allowed_cidrs
   engineer_roster         = local.master_ssh_engineer_roster
-  jenkins_package_version = "2.568.3"
+  jenkins_package_version = "2.580.3"
   java_package            = "java-21-amazon-corretto-headless"
   # pxb workers do not use an S3 build cache (null disables the worker S3 IAM
   # policy), matching the legacy pxb worker role.
