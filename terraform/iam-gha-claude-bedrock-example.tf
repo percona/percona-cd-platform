@@ -1,4 +1,4 @@
-# Owner: build
+# Owner: platform
 # GitHub Actions OIDC role for the public example repo
 # `nogueiraanderson/claude-bedrock-github-actions`. Its `inference.yml`
 # workflow calls Claude on Bedrock twice, once with boto3 and once with
@@ -60,7 +60,7 @@ module "gha_claude_bedrock_example" {
 
   permissions_policy_json = data.aws_iam_policy_document.gha_claude_bedrock_example_perms.json
 
-  tags = merge(local.tags, { team = "build" })
+  tags = local.tags
 }
 
 # role-to-assume for the example workflow, stored there as the AWS_ROLE_ARN
