@@ -117,16 +117,20 @@ alloy:
     # Default Karpenter NodePool. Gateway has no stateful data; clients
     # retry on spot interruption.
     priorityClassName: platform-default
+    # The chart renders the PDB only when enabled is true. One replica
+    # stays up through voluntary disruptions such as Karpenter consolidation.
     podDisruptionBudget:
+      enabled: true
       minAvailable: 1
-    # Hostname topology-spread + soft anti-affinity so the two replicas
-    # don't co-locate on one node. Chart default has neither, which means
-    # losing one node could 1-minute-blackhole the entire external push
-    # surface until reschedule.
+    # Hard rule: two pods of the same revision never share a node, so one
+    # node loss leaves one replica serving. matchLabelKeys scopes the count
+    # to the current revision, so old pods never block a rolling update.
     topologySpreadConstraints:
       - maxSkew: 1
         topologyKey: kubernetes.io/hostname
-        whenUnsatisfiable: ScheduleAnyway
+        whenUnsatisfiable: DoNotSchedule
+        matchLabelKeys:
+          - pod-template-hash
         labelSelector:
           matchLabels:
             app.kubernetes.io/name: alloy
