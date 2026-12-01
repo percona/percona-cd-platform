@@ -53,16 +53,31 @@ alloy:
         // and each new DS pod replays the full current log of every target),
         // which is how the jenkins-mcp audit stream held 2 to 3 copies of 8.5%
         // of its lines. A reshard still replays the whole kubelet-retained log
-        // of a reassigned target (the source has no start position). Loki
-        // drops what is older than reject_old_samples_max_age and dedupes
-        // identical entries inside a chunk.
+        // of a reassigned target (the source has no start position).
+        // loki.process.drop_stale below discards the part of that replay
+        // that Loki would reject as too old, and Loki dedupes identical
+        // entries inside a chunk.
         //
         // Doc: grafana.com/docs/alloy/latest/reference/components/loki/loki.source.kubernetes/
         loki.source.kubernetes "pods" {
           targets    = discovery.relabel.pod_logs.output
-          forward_to = [loki.relabel.jenkins_master.receiver]
+          forward_to = [loki.process.drop_stale.receiver]
           clustering {
             enabled = true
+          }
+        }
+
+        // Drop entries with a kubelet timestamp older than 167h, 1h inside
+        // Loki's 168h reject_old_samples_max_age to cover retries and clock skew.
+        // Drops count in loki_process_dropped_lines_total{reason="too_old"}.
+        //
+        // Doc: grafana.com/docs/alloy/latest/reference/components/loki/loki.process/
+        loki.process "drop_stale" {
+          forward_to = [loki.relabel.jenkins_master.receiver]
+
+          stage.drop {
+            older_than          = "167h"
+            drop_counter_reason = "too_old"
           }
         }
 
