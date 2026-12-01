@@ -42,6 +42,17 @@ spec:
       destination:
         server: '{{ server }}'
         namespace: 'jenkins-{{ path.basename }}'
+      # The ExternalSecret CRD defaults these four remoteRef fields on every
+      # data entry. The manifests leave them unset, so the diff ignores them
+      # and real drift on key, property and secretKey stays visible.
+      ignoreDifferences:
+        - group: external-secrets.io
+          kind: ExternalSecret
+          jqPathExpressions:
+            - .spec.data[].remoteRef.conversionStrategy
+            - .spec.data[].remoteRef.decodingStrategy
+            - .spec.data[].remoteRef.metadataPolicy
+            - .spec.data[].remoteRef.nullBytePolicy
       # Manual sync, no selfHeal/prune: a Jenkins master is a single-replica
       # stateful controller (a SPOF). Auto-sync would roll it on every digest
       # bump with no window. A digest/config change lands OutOfSync; an operator
