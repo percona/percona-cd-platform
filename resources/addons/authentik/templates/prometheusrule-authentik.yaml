@@ -39,27 +39,50 @@ spec:
             description: >-
               The server is crash looping. Read the last container logs in the
               authentik namespace before the next restart overwrites them.
-    # Security signals. The two log counts are recorded by the Loki ruler
+    # Security signals. The log counts are recorded by the Loki ruler
     # (prometheusrule-authentik-logs-loki.yaml) and remote-written here. A
     # window without a matching line has no sample, so these never fire on
     # missing data. Runbook: docs/runbooks/authentik-security-alerts.md.
     - name: authentik-security.alerts
       rules:
         - alert: AuthentikRefreshTokenReplayed
-          expr: sum(authentik:refresh_token_replays:count5m) > 0
+          expr: sum by (user, client_ip, provider, user_agent) (authentik:refresh_token_replays_by_client:count5m) > 0
           for: 0m
           labels:
             severity: warning
             notify: security
           annotations:
-            summary: A revoked OAuth refresh token was presented to Authentik
+            summary: A revoked OAuth refresh token of {{ "{{" }} $labels.user {{ "}}" }} was presented to Authentik
+            description: >-
+              Authentik refused a refresh token of {{ "{{" }} $labels.user {{ "}}" }}
+              on {{ "{{" }} $labels.provider {{ "}}" }} that it had already
+              rotated or revoked. The request came from
+              {{ "{{" }} $labels.client_ip {{ "}}" }} with the user agent
+              {{ "{{" }} $labels.user_agent {{ "}}" }}. Two clients that share one
+              token store and refresh at the same time cause this, and so does
+              a stolen token. Ask the user whether the IP is theirs and whether
+              they run several clients. Runbook:
+              docs/runbooks/authentik-security-alerts.md.
+        # Same alert without client details. It fires when the label-less
+        # count is higher than the per-client series add up to, so a replay
+        # whose labels Mimir did not store still mails. The 1m hold covers the
+        # two series arriving in separate writes.
+        - alert: AuthentikRefreshTokenReplayed
+          expr: sum(authentik:refresh_token_replays:count5m) > (sum(authentik:refresh_token_replays_by_client:count5m) or vector(0))
+          for: 1m
+          labels:
+            severity: warning
+            notify: security
+            detail: missing
+          annotations:
+            summary: A revoked OAuth refresh token was presented to Authentik, the client details are missing
             description: >-
               Authentik refused a refresh token that it had already rotated or
-              revoked. Two clients that share one token store and refresh at
-              the same time cause this, and so does a stolen token. Find the
-              user and the client in the Authentik admin Events list (action
-              suspicious_request) and ask the user whether they run several
-              clients. Runbook: docs/runbooks/authentik-security-alerts.md.
+              revoked, and the user and the client IP of the request did not
+              reach Mimir. Read them from the Authentik server log line
+              "Revoked refresh token was used". Treat the request as a stolen
+              token until the user confirms the IP. Runbook:
+              docs/runbooks/authentik-security-alerts.md.
         - alert: AuthentikSourceMappingFailed
           expr: sum(authentik:source_mapping_failures:count5m) > 0
           for: 0m
