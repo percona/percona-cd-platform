@@ -2424,7 +2424,8 @@ jenkins:
                             fi
                         fi
 
-                        sudo sed -i '/bullseye-backports/ s/cdn-aws.deb.debian.org/archive.debian.org/' /etc/apt/sources.list
+                        # Debian 11 is end of life, so every bullseye source points at archive.debian.org.
+                        sudo sed -i -E '/ bullseye[-/a-z]* / s#https?://(cdn-aws.deb.debian.org|deb.debian.org|security.debian.org)#http://archive.debian.org#' /etc/apt/sources.list
 
                         until sudo apt-get update; do
                             sleep 1
@@ -2554,7 +2555,8 @@ jenkins:
                             fi
                         fi
 
-                        sudo sed -i '/bullseye-backports/ s/cdn-aws.deb.debian.org/archive.debian.org/' /etc/apt/sources.list
+                        # Debian 11 is end of life, so every bullseye source points at archive.debian.org.
+                        sudo sed -i -E '/ bullseye[-/a-z]* / s#https?://(cdn-aws.deb.debian.org|deb.debian.org|security.debian.org)#http://archive.debian.org#' /etc/apt/sources.list
 
                         until sudo apt-get update; do
                             sleep 1
@@ -2684,7 +2686,8 @@ jenkins:
                             fi
                         fi
 
-                        sudo sed -i '/bullseye-backports/ s/cdn-aws.deb.debian.org/archive.debian.org/' /etc/apt/sources.list
+                        # Debian 11 is end of life, so every bullseye source points at archive.debian.org.
+                        sudo sed -i -E '/ bullseye[-/a-z]* / s#https?://(cdn-aws.deb.debian.org|deb.debian.org|security.debian.org)#http://archive.debian.org#' /etc/apt/sources.list
 
                         until sudo apt-get update; do
                             sleep 1
@@ -2814,7 +2817,8 @@ jenkins:
                             fi
                         fi
 
-                        sudo sed -i '/bullseye-backports/ s/cdn-aws.deb.debian.org/archive.debian.org/' /etc/apt/sources.list
+                        # Debian 11 is end of life, so every bullseye source points at archive.debian.org.
+                        sudo sed -i -E '/ bullseye[-/a-z]* / s#https?://(cdn-aws.deb.debian.org|deb.debian.org|security.debian.org)#http://archive.debian.org#' /etc/apt/sources.list
 
                         until sudo apt-get update; do
                             sleep 1
@@ -2944,7 +2948,8 @@ jenkins:
                             fi
                         fi
 
-                        sudo sed -i '/bullseye-backports/ s/cdn-aws.deb.debian.org/archive.debian.org/' /etc/apt/sources.list
+                        # Debian 11 is end of life, so every bullseye source points at archive.debian.org.
+                        sudo sed -i -E '/ bullseye[-/a-z]* / s#https?://(cdn-aws.deb.debian.org|deb.debian.org|security.debian.org)#http://archive.debian.org#' /etc/apt/sources.list
 
                         until sudo apt-get update; do
                             sleep 1
@@ -3074,7 +3079,8 @@ jenkins:
                             fi
                         fi
 
-                        sudo sed -i '/bullseye-backports/ s/cdn-aws.deb.debian.org/archive.debian.org/' /etc/apt/sources.list
+                        # Debian 11 is end of life, so every bullseye source points at archive.debian.org.
+                        sudo sed -i -E '/ bullseye[-/a-z]* / s#https?://(cdn-aws.deb.debian.org|deb.debian.org|security.debian.org)#http://archive.debian.org#' /etc/apt/sources.list
 
                         until sudo apt-get update; do
                             sleep 1
@@ -3204,7 +3210,8 @@ jenkins:
                             fi
                         fi
 
-                        sudo sed -i '/bullseye-backports/ s/cdn-aws.deb.debian.org/archive.debian.org/' /etc/apt/sources.list
+                        # Debian 11 is end of life, so every bullseye source points at archive.debian.org.
+                        sudo sed -i -E '/ bullseye[-/a-z]* / s#https?://(cdn-aws.deb.debian.org|deb.debian.org|security.debian.org)#http://archive.debian.org#' /etc/apt/sources.list
 
                         until sudo apt-get update; do
                             sleep 1
@@ -3790,6 +3797,8 @@ jenkins:
                             fi
                         fi
                         export DEBIAN_FRONTEND=noninteractive
+                        # Debian 11 is end of life, so every bullseye source points at archive.debian.org.
+                        sudo sed -i -E '/ bullseye[-/a-z]* / s#https?://(cdn-aws.deb.debian.org|deb.debian.org|security.debian.org)#http://archive.debian.org#' /etc/apt/sources.list
                         until sudo apt-get update; do
                             sleep 1
                             echo try again
@@ -4020,7 +4029,8 @@ jenkins:
                             fi
                         fi
 
-                        sudo sed -i '/bullseye-backports/ s/cdn-aws.deb.debian.org/archive.debian.org/' /etc/apt/sources.list
+                        # Debian 11 is end of life, so every bullseye source points at archive.debian.org.
+                        sudo sed -i -E '/ bullseye[-/a-z]* / s#https?://(cdn-aws.deb.debian.org|deb.debian.org|security.debian.org)#http://archive.debian.org#' /etc/apt/sources.list
 
                         until sudo apt-get update; do
                             sleep 1
@@ -4150,7 +4160,8 @@ jenkins:
                             fi
                         fi
 
-                        sudo sed -i '/bullseye-backports/ s/cdn-aws.deb.debian.org/archive.debian.org/' /etc/apt/sources.list
+                        # Debian 11 is end of life, so every bullseye source points at archive.debian.org.
+                        sudo sed -i -E '/ bullseye[-/a-z]* / s#https?://(cdn-aws.deb.debian.org|deb.debian.org|security.debian.org)#http://archive.debian.org#' /etc/apt/sources.list
 
                         until sudo apt-get update; do
                             sleep 1
@@ -4280,7 +4291,8 @@ jenkins:
                             fi
                         fi
 
-                        sudo sed -i '/bullseye-backports/ s/cdn-aws.deb.debian.org/archive.debian.org/' /etc/apt/sources.list
+                        # Debian 11 is end of life, so every bullseye source points at archive.debian.org.
+                        sudo sed -i -E '/ bullseye[-/a-z]* / s#https?://(cdn-aws.deb.debian.org|deb.debian.org|security.debian.org)#http://archive.debian.org#' /etc/apt/sources.list
 
                         until sudo apt-get update; do
                             sleep 1
@@ -4410,7 +4422,8 @@ jenkins:
                             fi
                         fi
 
-                        sudo sed -i '/bullseye-backports/ s/cdn-aws.deb.debian.org/archive.debian.org/' /etc/apt/sources.list
+                        # Debian 11 is end of life, so every bullseye source points at archive.debian.org.
+                        sudo sed -i -E '/ bullseye[-/a-z]* / s#https?://(cdn-aws.deb.debian.org|deb.debian.org|security.debian.org)#http://archive.debian.org#' /etc/apt/sources.list
 
                         until sudo apt-get update; do
                             sleep 1
@@ -4540,7 +4553,8 @@ jenkins:
                             fi
                         fi
 
-                        sudo sed -i '/bullseye-backports/ s/cdn-aws.deb.debian.org/archive.debian.org/' /etc/apt/sources.list
+                        # Debian 11 is end of life, so every bullseye source points at archive.debian.org.
+                        sudo sed -i -E '/ bullseye[-/a-z]* / s#https?://(cdn-aws.deb.debian.org|deb.debian.org|security.debian.org)#http://archive.debian.org#' /etc/apt/sources.list
 
                         until sudo apt-get update; do
                             sleep 1
@@ -4670,7 +4684,8 @@ jenkins:
                             fi
                         fi
 
-                        sudo sed -i '/bullseye-backports/ s/cdn-aws.deb.debian.org/archive.debian.org/' /etc/apt/sources.list
+                        # Debian 11 is end of life, so every bullseye source points at archive.debian.org.
+                        sudo sed -i -E '/ bullseye[-/a-z]* / s#https?://(cdn-aws.deb.debian.org|deb.debian.org|security.debian.org)#http://archive.debian.org#' /etc/apt/sources.list
 
                         until sudo apt-get update; do
                             sleep 1
@@ -5579,7 +5594,8 @@ jenkins:
                             fi
                         fi
 
-                        sudo sed -i '/bullseye-backports/ s/cdn-aws.deb.debian.org/archive.debian.org/' /etc/apt/sources.list
+                        # Debian 11 is end of life, so every bullseye source points at archive.debian.org.
+                        sudo sed -i -E '/ bullseye[-/a-z]* / s#https?://(cdn-aws.deb.debian.org|deb.debian.org|security.debian.org)#http://archive.debian.org#' /etc/apt/sources.list
 
                         until sudo apt-get update; do
                             sleep 1
@@ -5709,7 +5725,8 @@ jenkins:
                             fi
                         fi
 
-                        sudo sed -i '/bullseye-backports/ s/cdn-aws.deb.debian.org/archive.debian.org/' /etc/apt/sources.list
+                        # Debian 11 is end of life, so every bullseye source points at archive.debian.org.
+                        sudo sed -i -E '/ bullseye[-/a-z]* / s#https?://(cdn-aws.deb.debian.org|deb.debian.org|security.debian.org)#http://archive.debian.org#' /etc/apt/sources.list
 
                         until sudo apt-get update; do
                             sleep 1
@@ -5839,7 +5856,8 @@ jenkins:
                             fi
                         fi
 
-                        sudo sed -i '/bullseye-backports/ s/cdn-aws.deb.debian.org/archive.debian.org/' /etc/apt/sources.list
+                        # Debian 11 is end of life, so every bullseye source points at archive.debian.org.
+                        sudo sed -i -E '/ bullseye[-/a-z]* / s#https?://(cdn-aws.deb.debian.org|deb.debian.org|security.debian.org)#http://archive.debian.org#' /etc/apt/sources.list
 
                         until sudo apt-get update; do
                             sleep 1
@@ -5969,7 +5987,8 @@ jenkins:
                             fi
                         fi
 
-                        sudo sed -i '/bullseye-backports/ s/cdn-aws.deb.debian.org/archive.debian.org/' /etc/apt/sources.list
+                        # Debian 11 is end of life, so every bullseye source points at archive.debian.org.
+                        sudo sed -i -E '/ bullseye[-/a-z]* / s#https?://(cdn-aws.deb.debian.org|deb.debian.org|security.debian.org)#http://archive.debian.org#' /etc/apt/sources.list
 
                         until sudo apt-get update; do
                             sleep 1
@@ -6099,7 +6118,8 @@ jenkins:
                             fi
                         fi
 
-                        sudo sed -i '/bullseye-backports/ s/cdn-aws.deb.debian.org/archive.debian.org/' /etc/apt/sources.list
+                        # Debian 11 is end of life, so every bullseye source points at archive.debian.org.
+                        sudo sed -i -E '/ bullseye[-/a-z]* / s#https?://(cdn-aws.deb.debian.org|deb.debian.org|security.debian.org)#http://archive.debian.org#' /etc/apt/sources.list
 
                         until sudo apt-get update; do
                             sleep 1
@@ -6229,7 +6249,8 @@ jenkins:
                             fi
                         fi
 
-                        sudo sed -i '/bullseye-backports/ s/cdn-aws.deb.debian.org/archive.debian.org/' /etc/apt/sources.list
+                        # Debian 11 is end of life, so every bullseye source points at archive.debian.org.
+                        sudo sed -i -E '/ bullseye[-/a-z]* / s#https?://(cdn-aws.deb.debian.org|deb.debian.org|security.debian.org)#http://archive.debian.org#' /etc/apt/sources.list
 
                         until sudo apt-get update; do
                             sleep 1
@@ -6359,7 +6380,8 @@ jenkins:
                             fi
                         fi
 
-                        sudo sed -i '/bullseye-backports/ s/cdn-aws.deb.debian.org/archive.debian.org/' /etc/apt/sources.list
+                        # Debian 11 is end of life, so every bullseye source points at archive.debian.org.
+                        sudo sed -i -E '/ bullseye[-/a-z]* / s#https?://(cdn-aws.deb.debian.org|deb.debian.org|security.debian.org)#http://archive.debian.org#' /etc/apt/sources.list
 
                         until sudo apt-get update; do
                             sleep 1
@@ -6945,6 +6967,8 @@ jenkins:
                             fi
                         fi
                         export DEBIAN_FRONTEND=noninteractive
+                        # Debian 11 is end of life, so every bullseye source points at archive.debian.org.
+                        sudo sed -i -E '/ bullseye[-/a-z]* / s#https?://(cdn-aws.deb.debian.org|deb.debian.org|security.debian.org)#http://archive.debian.org#' /etc/apt/sources.list
                         until sudo apt-get update; do
                             sleep 1
                             echo try again
@@ -7175,7 +7199,8 @@ jenkins:
                             fi
                         fi
 
-                        sudo sed -i '/bullseye-backports/ s/cdn-aws.deb.debian.org/archive.debian.org/' /etc/apt/sources.list
+                        # Debian 11 is end of life, so every bullseye source points at archive.debian.org.
+                        sudo sed -i -E '/ bullseye[-/a-z]* / s#https?://(cdn-aws.deb.debian.org|deb.debian.org|security.debian.org)#http://archive.debian.org#' /etc/apt/sources.list
 
                         until sudo apt-get update; do
                             sleep 1
@@ -7305,7 +7330,8 @@ jenkins:
                             fi
                         fi
 
-                        sudo sed -i '/bullseye-backports/ s/cdn-aws.deb.debian.org/archive.debian.org/' /etc/apt/sources.list
+                        # Debian 11 is end of life, so every bullseye source points at archive.debian.org.
+                        sudo sed -i -E '/ bullseye[-/a-z]* / s#https?://(cdn-aws.deb.debian.org|deb.debian.org|security.debian.org)#http://archive.debian.org#' /etc/apt/sources.list
 
                         until sudo apt-get update; do
                             sleep 1
@@ -7435,7 +7461,8 @@ jenkins:
                             fi
                         fi
 
-                        sudo sed -i '/bullseye-backports/ s/cdn-aws.deb.debian.org/archive.debian.org/' /etc/apt/sources.list
+                        # Debian 11 is end of life, so every bullseye source points at archive.debian.org.
+                        sudo sed -i -E '/ bullseye[-/a-z]* / s#https?://(cdn-aws.deb.debian.org|deb.debian.org|security.debian.org)#http://archive.debian.org#' /etc/apt/sources.list
 
                         until sudo apt-get update; do
                             sleep 1
@@ -7565,7 +7592,8 @@ jenkins:
                             fi
                         fi
 
-                        sudo sed -i '/bullseye-backports/ s/cdn-aws.deb.debian.org/archive.debian.org/' /etc/apt/sources.list
+                        # Debian 11 is end of life, so every bullseye source points at archive.debian.org.
+                        sudo sed -i -E '/ bullseye[-/a-z]* / s#https?://(cdn-aws.deb.debian.org|deb.debian.org|security.debian.org)#http://archive.debian.org#' /etc/apt/sources.list
 
                         until sudo apt-get update; do
                             sleep 1
@@ -7695,7 +7723,8 @@ jenkins:
                             fi
                         fi
 
-                        sudo sed -i '/bullseye-backports/ s/cdn-aws.deb.debian.org/archive.debian.org/' /etc/apt/sources.list
+                        # Debian 11 is end of life, so every bullseye source points at archive.debian.org.
+                        sudo sed -i -E '/ bullseye[-/a-z]* / s#https?://(cdn-aws.deb.debian.org|deb.debian.org|security.debian.org)#http://archive.debian.org#' /etc/apt/sources.list
 
                         until sudo apt-get update; do
                             sleep 1
@@ -7825,7 +7854,8 @@ jenkins:
                             fi
                         fi
 
-                        sudo sed -i '/bullseye-backports/ s/cdn-aws.deb.debian.org/archive.debian.org/' /etc/apt/sources.list
+                        # Debian 11 is end of life, so every bullseye source points at archive.debian.org.
+                        sudo sed -i -E '/ bullseye[-/a-z]* / s#https?://(cdn-aws.deb.debian.org|deb.debian.org|security.debian.org)#http://archive.debian.org#' /etc/apt/sources.list
 
                         until sudo apt-get update; do
                             sleep 1
