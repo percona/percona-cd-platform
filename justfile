@@ -650,6 +650,51 @@ ssm-run inst cmd: _require-aws-profile
     aws ssm get-command-invocation --command-id "$cid" --instance-id "$id" --region "$region" \
       --query '[Status,StandardOutputContent,StandardErrorContent]' --output text
 
+# Rollback snapshot of every EBS volume of an EC2 master before a change. Each
+# snapshot gets a delete-after date, which the snapshot-expiry-cleanup reaper
+# enforces, so a rollback point removes itself (docs/runbooks/cleanup-reapers.md).
+# mode=check validates the request with the EC2 dry-run flag and creates nothing.
+# Usage: just master-snapshot pxb pre-core-2.580.3 [days] [check]
+master-snapshot $inst $reason $days="30" $mode="create": _require-aws-profile
+    #!/usr/bin/env bash
+    set -euo pipefail
+    [[ "$reason" =~ ^[a-z0-9][a-z0-9.-]{1,60}$ ]] \
+      || { echo "reason: lowercase letters, digits, dots and dashes (e.g. pre-core-2.580.3)" >&2; exit 2; }
+    [[ "$days" =~ ^[1-9][0-9]{0,3}$ ]] \
+      || { echo "days: a whole number from 1 to 9999" >&2; exit 2; }
+    case "$mode" in
+      create) dry_run_flag=() ;;
+      check)  dry_run_flag=(--dry-run) ;;
+      *)      echo "mode: create or check" >&2; exit 2 ;;
+    esac
+    if [ "$inst" = ps3 ]; then
+      echo "ps3 is in-cluster: its home volume is covered by the in-cluster snapshot schedule" >&2
+      exit 2
+    fi
+    vals="$(just _ssm-resolve "$inst")"
+    read -r region id <<< "$vals"
+    read -r billing team <<< "$(aws ec2 describe-instances --region "$region" --instance-ids "$id" \
+      --query 'Reservations[0].Instances[0].[Tags[?Key==`iit-billing-tag`]|[0].Value,Tags[?Key==`team`]|[0].Value]' \
+      --output text)"
+    expiry=$(python3 -c 'import datetime, sys; print((datetime.datetime.now(datetime.timezone.utc).date() + datetime.timedelta(days=int(sys.argv[1]))).isoformat())' "$days")
+    tags="{Key=Name,Value=jenkins-$inst-$reason},{Key=delete-after,Value=$expiry},{Key=iit-billing-tag,Value=$billing}"
+    if [ -n "$team" ] && [ "$team" != None ]; then
+      tags="$tags,{Key=team,Value=$team}"
+    fi
+    echo "snapshot -> $inst ($id, $region), tags: $tags" >&2
+    if out=$(aws ec2 create-snapshots --region "$region" ${dry_run_flag[@]+"${dry_run_flag[@]}"} \
+        --instance-specification "InstanceId=$id" \
+        --description "$inst rollback point $reason" \
+        --tag-specifications "ResourceType=snapshot,Tags=[$tags]" \
+        --query 'Snapshots[].[SnapshotId,VolumeId,VolumeSize,State]' --output text 2>&1); then
+      echo "$out"
+    elif [ "$mode" = check ] && grep -q DryRunOperation <<< "$out"; then
+      echo "check passed: the request is valid and authorized, nothing was created" >&2
+    else
+      echo "$out" >&2
+      exit 1
+    fi
+
 # ---------- Karpenter validation ----------
 # Systematic before/during/after harness for scale-up + scale-down.
 # Plan: ~/.claude/plans/hashed-shimmying-crane.md.

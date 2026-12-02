@@ -77,7 +77,7 @@ locals {
 
   # ---- Cleanup Lambda parameters ----
   # Tunables for the scheduled cleanup reapers
-  # (terraform/{volume,ec2,snapshot}-cleanup.tf): schedules, dry-run flags, the
+  # (terraform/{volume,ec2,snapshot,snapshot-expiry}-cleanup.tf): schedules, dry-run flags, the
   # EKS skip regex, and the age floors, all in one reviewable place. The scheduled-lambda module stays generic; these
   # are the workload knobs. Arm a reaper by flipping its dry_run to "false" here
   # (a reviewed edit, not a CLI -var) once its dry-run logs look right.
@@ -113,5 +113,13 @@ locals {
     # keep_count for its source volume AND older than retention_days.
     retention_days = "14"
     keep_count     = "14"
+  }
+
+  snapshot_expiry_cleanup = {
+    schedule = "rate(1 day)"
+    dry_run  = "true" # ships dry-run; arm after the bake-in review (cleanup-reapers.md)
+    # Floor under the delete-after tag: a snapshot younger than this is never
+    # deleted, so a wrong year on a fresh rollback point cannot remove it.
+    min_age_days = "7"
   }
 }
