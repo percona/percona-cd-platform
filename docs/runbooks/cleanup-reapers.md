@@ -15,9 +15,8 @@ The snapshot reaper covers ONLY the ebs-csi (snapscheduler) snapshot class.
 Orphaned EBS snapshots left by CloudFormation `DeletionPolicy: Snapshot` are
 still cleaned up by hand; see
 [`orphaned-snapshot-cleanup.md`](orphaned-snapshot-cleanup.md).
-A manual snapshot is deleted by the snapshot expiry reaper, and only when its
-owner gave it a `delete-after` tag. See
-[Giving a manual snapshot an expiry date](#giving-a-manual-snapshot-an-expiry-date).
+A manual snapshot is deleted only when it carries a `delete-after` tag. See
+[Snapshot expiry](#snapshot-expiry).
 
 ## What runs
 
@@ -43,14 +42,10 @@ handler selects only `managed-by=ebs-csi-driver` snapshots, and the
 condition, so DLM, AWS Backup, AMI and CloudFormation snapshots are
 unreachable even under a handler bug.
 
-The snapshot expiry reaper exists because a manual snapshot has no lifecycle.
-A rollback point taken before a master change stays until someone deletes it
-by hand. The reaper is opt-in. It lists only snapshots that carry a
-`delete-after` tag and deletes one after the named date has passed. Its blast
-radius is also enforced twice. The `ec2:DeleteSnapshot` IAM grant requires the
-`delete-after` tag to be present and the `PerconaKeep` tag to be absent, so an
-untagged or a held snapshot is unreachable even under a handler bug. The
-function has no tagging permission, so it cannot opt a snapshot in by itself.
+The snapshot expiry reaper is opt-in. It lists only snapshots that carry a
+`delete-after` tag and deletes one after that date. The IAM grant allows
+`ec2:DeleteSnapshot` only with `delete-after` present and `PerconaKeep`
+absent. The function cannot tag.
 
 The wiring (Lambda, EventBridge rule, log group, execution role) lives in the
 `scheduled-lambda` module; see
@@ -139,13 +134,10 @@ and `younger-than-14d` marks the retention floor.
 aws lambda invoke --function-name percona-ci-platform-snapshot-cleanup /tmp/out.json && cat /tmp/out.json
 ```
 
-The snapshot expiry reaper returns `deleted` rows of
-`[region, snapshot_id, delete_after, size_gib]` and `skipped` rows of
-`[region, snapshot_id, reason]`. Every snapshot that carries the tag appears in
-one of the two lists. The reasons are `not-expired`, `invalid-delete-after`
-(the value is not a `YYYY-MM-DD` date, fix the tag), `younger-than-7d`,
-`PerconaKeep`, `name:do-not-remove`, `csi-managed`, `foreign-lifecycle-tag`
-and `error:<code>`.
+The snapshot expiry reaper returns `deleted` rows
+`[region, snapshot_id, delete_after, size_gib]` and `skipped` rows
+`[region, snapshot_id, reason]`. The reasons are listed under
+[Snapshot expiry](#snapshot-expiry).
 
 ```sh
 aws lambda invoke --function-name percona-ci-platform-snapshot-expiry-cleanup /tmp/out.json && cat /tmp/out.json
@@ -242,22 +234,8 @@ Snapshot reaper. A snapshot is spared when any of these hold:
 - It has no `VolumeId` in the API response (the keep-newest grouping would be
   undefined, so it fails closed).
 
-Snapshot expiry reaper. A snapshot is spared when any of these hold:
-
-- It does not carry a `delete-after` tag (out of scope entirely, and the IAM
-  condition enforces the same boundary a second time).
-- The date in `delete-after` is today or in the future (UTC). The snapshot
-  survives the whole day the tag names.
-- The value of `delete-after` is not a strict `YYYY-MM-DD` date. The reaper
-  logs an error and keeps the snapshot.
-- It is younger than `min_age_days` (default 7), whatever the tag says. A wrong
-  year on a fresh rollback point cannot delete it.
-- It carries a `PerconaKeep` tag (capital P, capital K). The hold wins over
-  the expiry date, and the IAM grant enforces it too.
-- Its `Name` tag contains `do not remove` (case-insensitive). A snapshot that
-  copies the tags of a master data volume inherits such a Name.
-- It carries `managed-by=ebs-csi-driver` or a foreign lifecycle marker
-  (`aws:dlm:*` or `aws:backup:*` tag).
+Snapshot expiry reaper. See the conditions under
+[Snapshot expiry](#snapshot-expiry).
 
 EC2 reaper. An instance or its cluster is spared when any of these hold:
 
@@ -287,78 +265,57 @@ new instance and volume every 15 minutes. A one-time request needs nothing, it
 closes with its instance. A failed describe or cancel is logged and the
 instance is still terminated.
 
-## Giving a manual snapshot an expiry date
+## Snapshot expiry
 
-`PerconaKeep` holds a snapshot forever. Use `delete-after` for a snapshot that
-is only needed for a while, such as the rollback point of a master change.
+`PerconaKeep` holds a snapshot forever. `delete-after=YYYY-MM-DD` deletes it
+after that date.
 
-To snapshot every volume of an EC2 master before a change, run the recipe. It
-sets the `delete-after` tag, a Name without `do not remove`, and the billing
-and team tags of the master.
+### New rollback snapshot of a master
 
 ```sh
-just master-snapshot pxb pre-core-2.580.3        # expires in 30 days
-just master-snapshot pxb pre-core-2.580.3 60     # expires in 60 days
+just master-snapshot pxb pre-core-2.580.3            # all volumes, expires in 30 days
+just master-snapshot pxb pre-core-2.580.3 60         # expires in 60 days
 just master-snapshot pxb pre-core-2.580.3 30 check   # validate only, create nothing
 ```
 
-### What a snapshot needs before the reaper deletes it
+### Conditions for deletion
 
-The reaper deletes a snapshot only when every condition in this table holds.
-It checks them in this order, and the `skipped` list of an invoke names the
-first one that fails.
+Checked in this order. `skipped` reports the first one that fails.
 
-| Condition | Reported when it fails | How to meet it |
-|-----------|------------------------|----------------|
-| It carries a `delete-after` tag | The snapshot is not listed at all | Add the tag |
-| It carries no `PerconaKeep` tag | `PerconaKeep` | Remove the tag |
-| Its `Name` does not contain `do not remove` | `name:do-not-remove` | Set a new `Name` |
-| No other lifecycle owns it | `csi-managed` or `foreign-lifecycle-tag` | Leave it to that lifecycle |
-| The value is a strict `YYYY-MM-DD` date | `invalid-delete-after` | Correct the value |
-| The date has passed (UTC) | `not-expired` | Wait, or set an earlier date |
-| It is older than `min_age_days` (default 7) | `younger-than-7d` | Wait |
+| Condition | Reason when it fails | Fix |
+|-----------|----------------------|-----|
+| Has a `delete-after` tag | Not listed | Add the tag |
+| Has no `PerconaKeep` tag | `PerconaKeep` | Remove the tag |
+| `Name` does not contain `do not remove` | `name:do-not-remove` | Rename |
+| Not owned by CSI, DLM or AWS Backup | `csi-managed`, `foreign-lifecycle-tag` | None |
+| Value is a `YYYY-MM-DD` date | `invalid-delete-after` | Correct the value |
+| Date has passed (UTC) | `not-expired` | Wait |
+| Older than `min_age_days` (7) | `younger-than-7d` | Wait |
 
-A held snapshot reports its hold even when its date is wrong. An AMI that
-still uses the snapshot makes the delete fail, and the reaper reports
-`error:InvalidSnapshot.InUse`.
+An AMI that uses the snapshot blocks the delete (`error:InvalidSnapshot.InUse`).
 
-### Before you tag: check that the snapshot is no longer needed
+### Before tagging
 
-A `delete-after` tag is a delete order with a delay. Check these points first.
+- Data volume: tag only if the source volume exists and has newer snapshots.
+- Root volume: tag after the master was replaced.
+- Cross-region copy (`vol-ffffffff`): judge by its original.
+- Only copy (source volume gone, no newer snapshot): do not tag.
+- A region without a Recycle Bin rule has no undo
+  (`aws rbin list-rules --resource-type EBS_SNAPSHOT --region <region>`).
 
-- A snapshot of a data volume is superseded when its source volume still
-  exists and has newer complete snapshots.
-- A snapshot of a root volume is superseded after the master is replaced. The
-  root volume is rebuilt from the AMI at each replacement.
-- A cross-region copy shows the volume id `vol-ffffffff`. Judge it by the
-  snapshot it was copied from.
-- A snapshot is the only copy when its source volume is gone and no newer
-  snapshot exists. Do not tag it. Keep `PerconaKeep` until the owner decides.
-- A region without a Recycle Bin rule has no undo. List the rules with
-  `aws rbin list-rules --resource-type EBS_SNAPSHOT --region <region>`.
+### Tag an existing snapshot
 
-### Give an existing snapshot an expiry date
-
-1. Save the current tags of the snapshot.
-2. Add the expiry tag.
-3. If the snapshot carries `PerconaKeep`, remove that tag.
-4. If the `Name` contains `do not remove`, set a new `Name`.
-5. Invoke the reaper and read the `skipped` list. The snapshot must show
-   `not-expired`.
-
-Add the expiry tag before you remove a hold. If a step fails, the snapshot
-stays protected.
+Add the expiry tag first. A failed step then leaves the snapshot protected.
 
 ```sh
-aws ec2 describe-snapshots --region <region> --snapshot-ids <snapshot-id> --query 'Snapshots[].Tags' > tags-before.json
-aws ec2 create-tags --region <region> --resources <snapshot-id> --tags Key=delete-after,Value=2027-01-15
-aws ec2 delete-tags --region <region> --resources <snapshot-id> --tags Key=PerconaKeep
-aws ec2 create-tags --region <region> --resources <snapshot-id> --tags Key=Name,Value=<new-name>
-aws lambda invoke --function-name percona-ci-platform-snapshot-expiry-cleanup /tmp/out.json && cat /tmp/out.json
+aws ec2 describe-snapshots --region <region> --snapshot-ids <id> --query 'Snapshots[].Tags' > tags-before.json
+aws ec2 create-tags --region <region> --resources <id> --tags Key=delete-after,Value=2027-01-15
+aws ec2 delete-tags --region <region> --resources <id> --tags Key=PerconaKeep             # if held
+aws ec2 create-tags --region <region> --resources <id> --tags Key=Name,Value=<new-name>    # if Name has "do not remove"
+aws lambda invoke --function-name percona-ci-platform-snapshot-expiry-cleanup /tmp/out.json && cat /tmp/out.json   # expect not-expired
 ```
 
-To keep a snapshot longer, change the date. To keep it for good, add
-`PerconaKeep`.
+To extend, change the date. To keep for good, add `PerconaKeep`.
 
 ## Pause and rollback
 
