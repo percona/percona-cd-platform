@@ -1,6 +1,6 @@
-# Operating the cleanup reapers (volume + EC2 + snapshot)
+# Operating the cleanup reapers (volume + EC2 + snapshot + snapshot expiry)
 
-Three scheduled AWS Lambda reapers keep the `percona-dev-admin` account tidy by
+Four scheduled AWS Lambda reapers keep the `percona-dev-admin` account tidy by
 deleting resources that lack the mandatory cleanup tags or have aged past their
 retention. This runbook is how an operator deploys them, reads their dry-run
 decisions, arms them for live deletion, protects resources from them, and
@@ -9,12 +9,15 @@ pauses or rolls them back.
 Every reaper ships `DRY_RUN="true"`: it logs every WOULD-delete decision but
 deletes nothing until deliberately armed. Arming is a reviewed code change,
 never a one-off CLI flag. Current state: volume and EC2 are armed, the
-snapshot reaper is still dry-run.
+snapshot reaper and the snapshot expiry reaper are still dry-run.
 
 The snapshot reaper covers ONLY the ebs-csi (snapscheduler) snapshot class.
 Orphaned EBS snapshots left by CloudFormation `DeletionPolicy: Snapshot` are
 still cleaned up by hand; see
 [`orphaned-snapshot-cleanup.md`](orphaned-snapshot-cleanup.md).
+A manual snapshot is deleted by the snapshot expiry reaper, and only when its
+owner gave it a `delete-after` tag. See
+[Giving a manual snapshot an expiry date](#giving-a-manual-snapshot-an-expiry-date).
 
 ## What runs
 
@@ -23,8 +26,9 @@ still cleaned up by hand; see
 | Volume | `percona-ci-platform-volume-cleanup` | `rate(1 day)` | A fixed 8-region list in code | `available` (unattached) EBS volumes missing the cleanup opt-outs |
 | EC2 | `percona-ci-platform-ec2-cleanup` | `rate(5 minutes)` | All regions via `describe_regions()` | Untagged EC2 instances; orphan `eksctl-<cluster>-cluster` stacks |
 | Snapshot | `percona-ci-platform-snapshot-cleanup` | `rate(1 day)` | `us-east-1` (the cluster region) | `managed-by=ebs-csi-driver` EBS snapshots outside the newest 14 per volume and older than 14 days |
+| Snapshot expiry | `percona-ci-platform-snapshot-expiry-cleanup` | `rate(1 day)` | A fixed 8-region list in code | EBS snapshots whose `delete-after=YYYY-MM-DD` tag names a past date |
 
-All three deploy as a single function in `us-east-1` (the default provider
+All four deploy as a single function in `us-east-1` (the default provider
 region); the handlers iterate regions in code, so no IAM policy carries an
 `aws:RequestedRegion` condition. Each function logs to
 `/aws/lambda/<function-name>`. Reserved concurrency is `1`, so a slow run can
@@ -39,13 +43,23 @@ handler selects only `managed-by=ebs-csi-driver` snapshots, and the
 condition, so DLM, AWS Backup, AMI and CloudFormation snapshots are
 unreachable even under a handler bug.
 
+The snapshot expiry reaper exists because a manual snapshot has no lifecycle.
+A rollback point taken before a master change stays until someone deletes it
+by hand. The reaper is opt-in. It lists only snapshots that carry a
+`delete-after` tag and deletes one after the named date has passed. Its blast
+radius is also enforced twice. The `ec2:DeleteSnapshot` IAM grant requires the
+`delete-after` tag to be present and the `PerconaKeep` tag to be absent, so an
+untagged or a held snapshot is unreachable even under a handler bug. The
+function has no tagging permission, so it cannot opt a snapshot in by itself.
+
 The wiring (Lambda, EventBridge rule, log group, execution role) lives in the
 `scheduled-lambda` module; see
 [`terraform/modules/scheduled-lambda/README.md`](../../terraform/modules/scheduled-lambda/README.md).
 The per-reaper policy and instantiation live in
 [`terraform/volume-cleanup.tf`](../../terraform/volume-cleanup.tf),
-[`terraform/ec2-cleanup.tf`](../../terraform/ec2-cleanup.tf)
-and [`terraform/snapshot-cleanup.tf`](../../terraform/snapshot-cleanup.tf).
+[`terraform/ec2-cleanup.tf`](../../terraform/ec2-cleanup.tf),
+[`terraform/snapshot-cleanup.tf`](../../terraform/snapshot-cleanup.tf)
+and [`terraform/snapshot-expiry-cleanup.tf`](../../terraform/snapshot-expiry-cleanup.tf).
 All tunables (schedules, `dry_run`, EKS skip regex, age floors) live in the
 `Cleanup Lambda parameters` block of
 [`terraform/locals.tf`](../../terraform/locals.tf).
@@ -71,18 +85,21 @@ apply.
 
 ### Step 2 -- review the dry-run decisions in CloudWatch Logs
 
-A reaper in dry-run logs WOULD-delete decisions and deletes nothing (today:
-the snapshot reaper; volume and EC2 are already armed). Tail each log group
+A reaper in dry-run logs WOULD-delete decisions and deletes nothing. Today
+that is the snapshot reaper and the snapshot expiry reaper. Volume and EC2 are
+already armed. Tail each log group
 and confirm the decisions look right before arming.
 
 ```sh
 just lambda-logs ec2-cleanup        # wraps: aws logs tail /aws/lambda/percona-ci-platform-ec2-cleanup
 just lambda-logs volume-cleanup     # wraps: aws logs tail /aws/lambda/percona-ci-platform-volume-cleanup
 just lambda-logs snapshot-cleanup   # wraps: aws logs tail /aws/lambda/percona-ci-platform-snapshot-cleanup
+just lambda-logs snapshot-expiry-cleanup
 ```
 
-The EC2 reaper runs every 5 minutes, so a window appears quickly. The volume
-and snapshot reapers run once a day; invoke them by hand to see a cycle now.
+The EC2 reaper runs every 5 minutes, so a window appears quickly. The volume,
+snapshot and snapshot expiry reapers run once a day. Invoke them by hand to
+see a cycle now.
 
 ### Step 3 -- invoke by hand and read the structured return
 
@@ -120,6 +137,18 @@ and `younger-than-14d` marks the retention floor.
 
 ```sh
 aws lambda invoke --function-name percona-ci-platform-snapshot-cleanup /tmp/out.json && cat /tmp/out.json
+```
+
+The snapshot expiry reaper returns `deleted` rows of
+`[region, snapshot_id, delete_after, size_gib]` and `skipped` rows of
+`[region, snapshot_id, reason]`. Every snapshot that carries the tag appears in
+one of the two lists. The reasons are `not-expired`, `invalid-delete-after`
+(the value is not a `YYYY-MM-DD` date, fix the tag), `younger-than-7d`,
+`PerconaKeep`, `name:do-not-remove`, `csi-managed`, `foreign-lifecycle-tag`
+and `error:<code>`.
+
+```sh
+aws lambda invoke --function-name percona-ci-platform-snapshot-expiry-cleanup /tmp/out.json && cat /tmp/out.json
 ```
 
 Let each reaper bake in dry-run long enough to trust the decisions (one full
@@ -213,6 +242,23 @@ Snapshot reaper. A snapshot is spared when any of these hold:
 - It has no `VolumeId` in the API response (the keep-newest grouping would be
   undefined, so it fails closed).
 
+Snapshot expiry reaper. A snapshot is spared when any of these hold:
+
+- It does not carry a `delete-after` tag (out of scope entirely, and the IAM
+  condition enforces the same boundary a second time).
+- The date in `delete-after` is today or in the future (UTC). The snapshot
+  survives the whole day the tag names.
+- The value of `delete-after` is not a strict `YYYY-MM-DD` date. The reaper
+  logs an error and keeps the snapshot.
+- It is younger than `min_age_days` (default 7), whatever the tag says. A wrong
+  year on a fresh rollback point cannot delete it.
+- It carries a `PerconaKeep` tag (capital P, capital K). The hold wins over
+  the expiry date, and the IAM grant enforces it too.
+- Its `Name` tag contains `do not remove` (case-insensitive). A snapshot that
+  copies the tags of a master data volume inherits such a Name.
+- It carries `managed-by=ebs-csi-driver` or a foreign lifecycle marker
+  (`aws:dlm:*` or `aws:backup:*` tag).
+
 EC2 reaper. An instance or its cluster is spared when any of these hold:
 
 - The instance has a valid `iit-billing-tag`: a non-numeric category value, or a
@@ -241,6 +287,32 @@ new instance and volume every 15 minutes. A one-time request needs nothing, it
 closes with its instance. A failed describe or cancel is logged and the
 instance is still terminated.
 
+## Giving a manual snapshot an expiry date
+
+`PerconaKeep` holds a snapshot forever. Use `delete-after` for a snapshot that
+is only needed for a while, such as the rollback point of a master change.
+
+To snapshot every volume of an EC2 master before a change, run the recipe. It
+sets the `delete-after` tag, a Name without `do not remove`, and the billing
+and team tags of the master.
+
+```sh
+just master-snapshot pxb pre-core-2.580.3        # expires in 30 days
+just master-snapshot pxb pre-core-2.580.3 60     # expires in 60 days
+just master-snapshot pxb pre-core-2.580.3 30 check   # validate only, create nothing
+```
+
+To give an existing snapshot an expiry date, tag it. Remove `PerconaKeep` in
+the same step if the snapshot carries it, because the hold wins.
+
+```sh
+aws ec2 create-tags --region <region> --resources <snapshot-id> --tags Key=delete-after,Value=2027-01-15
+aws ec2 delete-tags --region <region> --resources <snapshot-id> --tags Key=PerconaKeep
+```
+
+To keep a snapshot longer, change the date. To keep it for good, add
+`PerconaKeep`.
+
 ## Pause and rollback
 
 To pause a reaper, reverse the arming change: set `dry_run = "true"` in its
@@ -248,8 +320,8 @@ To pause a reaper, reverse the arming change: set `dry_run = "true"` in its
 log-only and deletes nothing.
 
 For a hard stop (no invocations at all), set the module's `schedule_enabled =
-false` on the relevant instantiation in `volume-cleanup.tf`, `ec2-cleanup.tf`
-or `snapshot-cleanup.tf`, then plan and apply. That disables the EventBridge rule
+false` on the relevant instantiation in `volume-cleanup.tf`, `ec2-cleanup.tf`,
+`snapshot-cleanup.tf` or `snapshot-expiry-cleanup.tf`, then plan and apply. That disables the EventBridge rule
 so the function is never triggered. Reserved concurrency `1` already guarantees a
 stuck run cannot overlap the next schedule.
 
@@ -283,7 +355,7 @@ aws events list-targets-by-rule --rule EventVolumeCleanup --region us-east-1
 
 ## Tests
 
-The reaper handlers and their Terraform wiring are covered by 59 tests (moto
+The reaper handlers and their Terraform wiring are covered by tests (moto
 behavior plus the IAM-policy and Terraform-contract checks). Run them locally:
 
 ```sh
@@ -300,7 +372,8 @@ The same suite runs in CI as the `cleanup-lambda tests` job, so a contract break
   -- the generic cron-Lambda module the reapers instantiate.
 - [`terraform/volume-cleanup.tf`](../../terraform/volume-cleanup.tf),
   [`terraform/ec2-cleanup.tf`](../../terraform/ec2-cleanup.tf),
-  [`terraform/snapshot-cleanup.tf`](../../terraform/snapshot-cleanup.tf)
+  [`terraform/snapshot-cleanup.tf`](../../terraform/snapshot-cleanup.tf),
+  [`terraform/snapshot-expiry-cleanup.tf`](../../terraform/snapshot-expiry-cleanup.tf)
   -- per-reaper least-privilege policy and module instantiation.
 - [`terraform/locals.tf`](../../terraform/locals.tf) -- the `Cleanup Lambda
   parameters` block (schedules, `dry_run`, age floors, EKS skip regex).

@@ -6,6 +6,7 @@ policy decisions as plain-text regressions on the *.tf source.
 from __future__ import annotations
 
 import pathlib
+import re
 
 import pytest
 
@@ -67,11 +68,46 @@ def test_snapshot_delete_scoped_and_tag_conditioned() -> None:
     assert "ebs-csi-driver" in tf
 
 
+def test_snapshot_expiry_delete_scoped_and_tag_conditioned() -> None:
+    """The expiry reaper may only delete a snapshot whose owner opted in: the
+    DeleteSnapshot grant lives in one statement, is scoped to snapshot ARNs,
+    requires the delete-after tag to be present and requires PerconaKeep to be
+    absent, so even a handler bug cannot reach an untagged or a held
+    snapshot."""
+    tf = _tf("snapshot-expiry-cleanup.tf")
+    statements = [s for s in tf.split("statement {") if "ec2:DeleteSnapshot" in s]
+    assert len(statements) == 1, "the delete grant must live in exactly one statement"
+    statement = statements[0]
+    assert 'actions   = ["ec2:DeleteSnapshot"]' in statement, "the statement must grant nothing but the delete"
+    assert 'resources = ["arn:aws:ec2:*::snapshot/*"]' in statement
+    assert statement.count("resources") == 1
+    conditions = set(re.findall(
+        r'condition\s*{\s*test\s*=\s*"(\w+)"\s*variable\s*=\s*"([^"]+)"\s*values\s*=\s*\[([^\]]*)\]',
+        statement,
+    ))
+    assert conditions == {
+        ("Null", "aws:ResourceTag/delete-after", '"false"'),  # tag present
+        ("Null", "aws:ResourceTag/PerconaKeep", '"true"'),    # hold absent
+    }
+
+
+def test_snapshot_expiry_policy_grants_no_other_write() -> None:
+    """Describe plus the conditioned delete is the whole policy. A tagging
+    grant would let the function add delete-after to a snapshot and then
+    delete it, which would void the opt-in."""
+    tf = _tf("snapshot-expiry-cleanup.tf")
+    policy = tf.split('module "')[0]
+    action_lists = re.findall(r'^\s*actions\s*=\s*\[([^\]]*)\]', policy, re.M)
+    assert len(action_lists) == 2, "expected exactly the describe and the delete statements"
+    actions = {action for action_list in action_lists for action in re.findall(r'"([^"]+)"', action_list)}
+    assert actions == {"ec2:DescribeSnapshots", "ec2:DeleteSnapshot"}
+
+
 def test_no_requested_region_condition_anywhere() -> None:
     """The reapers iterate regions in code, so an aws:RequestedRegion condition
     would silently break cross-region cleanup."""
     # Match the HCL condition form, not the comment that explains its absence.
-    for name in ("ec2-cleanup.tf", "volume-cleanup.tf", "snapshot-cleanup.tf"):
+    for name in ("ec2-cleanup.tf", "volume-cleanup.tf", "snapshot-cleanup.tf", "snapshot-expiry-cleanup.tf"):
         assert 'variable = "aws:RequestedRegion"' not in _tf(name), f"{name} must not pin RequestedRegion"
 
 

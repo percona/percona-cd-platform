@@ -58,10 +58,32 @@ def test_snapshot_env_contract() -> None:
     assert handler_keys - {"REGIONS"} <= tf_keys, f"handler knobs unset by TF: {handler_keys - {'REGIONS'} - tf_keys}"
 
 
+def test_snapshot_expiry_env_contract() -> None:
+    tf_keys = _env_keys(_tf("snapshot-expiry-cleanup.tf"))
+    handler_keys = _handler_env_reads("snapshot-expiry-cleanup")
+    assert tf_keys <= handler_keys, f"TF sets unread env: {tf_keys - handler_keys}"
+    assert handler_keys - {"REGIONS"} <= tf_keys, f"handler knobs unset by TF: {handler_keys - {'REGIONS'} - tf_keys}"
+
+
+def test_snapshot_expiry_iam_tags_match_handler() -> None:
+    """The IAM conditions and the handler must name the same two tags. If one
+    side is renamed alone, the reaper either stops deleting (AccessDenied) or
+    loses its second gate."""
+    src = (LAMBDAS / "snapshot-expiry-cleanup" / "index.py").read_text()
+    tf = _tf("snapshot-expiry-cleanup.tf")
+    for constant in ("EXPIRY_TAG", "KEEP_TAG"):
+        m = re.search(rf'^{constant}: str = "([^"]+)"$', src, re.M)
+        assert m, f"{constant} not found in the handler"
+        assert f'variable = "aws:ResourceTag/{m.group(1)}"' in tf, (
+            f"snapshot-expiry-cleanup.tf has no IAM condition on the handler's {constant} ({m.group(1)})"
+        )
+
+
 @pytest.mark.parametrize("tf_name,subdir", [
     ("volume-cleanup.tf", "volume-cleanup"),
     ("ec2-cleanup.tf", "ec2-cleanup"),
     ("snapshot-cleanup.tf", "snapshot-cleanup"),
+    ("snapshot-expiry-cleanup.tf", "snapshot-expiry-cleanup"),
 ])
 def test_handler_entrypoint_exists(tf_name: str, subdir: str) -> None:
     tf = _tf(tf_name)
@@ -82,7 +104,7 @@ def test_runtime_pin_matches_locals() -> None:
     m = re.search(r'cleanup_lambda_runtime\s*=\s*"(python3\.\d+)"', locals_tf)
     assert m, "cleanup_lambda_runtime not found in locals.tf"
     # Every instantiation must consume the shared pin, not hardcode its own.
-    for name in ("volume-cleanup.tf", "ec2-cleanup.tf", "snapshot-cleanup.tf"):
+    for name in ("volume-cleanup.tf", "ec2-cleanup.tf", "snapshot-cleanup.tf", "snapshot-expiry-cleanup.tf"):
         tf = _tf(name)
         assert "local.cleanup_lambda_runtime" in tf, f"{name} does not use the shared runtime pin"
         assert "python3." not in tf, f"{name} hardcodes a runtime"
@@ -93,11 +115,17 @@ def test_dry_run_locked_to_committed_state() -> None:
     volume dry run surfaced 12 orphans incl a 16 TB volume; EC2 ran clean
     cycles). The EC2 reaper was disarmed on 2026-09-23 while it reaped Jenkins
     spot workers whose billing tag lives only on the spot request, and re-armed
-    on 2026-09-24 once it read that tag. The snapshot reaper ships dry-run until its own bake-in review.
+    on 2026-09-24 once it read that tag. The snapshot reaper and the snapshot
+    expiry reaper each ship dry-run until their own bake-in review.
     This lock works in both directions: flipping a reaper's dry_run, either
     way, must update this expectation in the same PR, so the safety knob can
     never move silently."""
-    expected = {"volume_cleanup": "false", "ec2_cleanup": "false", "snapshot_cleanup": "true"}
+    expected = {
+        "volume_cleanup": "false",
+        "ec2_cleanup": "false",
+        "snapshot_cleanup": "true",
+        "snapshot_expiry_cleanup": "true",
+    }
     locals_tf = _tf("locals.tf")
     for block, want in expected.items():
         m = re.search(rf'{block}\s*=\s*{{(.*?)}}', locals_tf, re.S)
