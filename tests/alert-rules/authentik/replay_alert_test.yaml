@@ -1,0 +1,176 @@
+# promtool unit tests for the two AuthentikRefreshTokenReplayed rules.
+# `just alert-rules-check` runs them against the rendered authentik PrometheusRule.
+rule_files:
+  - authentik.rules.yaml
+evaluation_interval: 1m
+
+tests:
+  - name: one replay with client details mails one detailed alert and no fallback
+    interval: 1m
+    input_series:
+      - series: 'authentik:refresh_token_replays:count5m'
+        values: '1 1 1 1 1'
+      - series: 'authentik:refresh_token_replays_by_client:count5m{user="a@example.com", client_ip="192.0.2.10", provider="jenkins-mcp-provider", user_agent="Bun/1.4.4"}'
+        values: '1 1 1 1 1'
+    alert_rule_test:
+      - eval_time: 0m
+        alertname: AuthentikRefreshTokenReplayed
+        exp_alerts: &detailed_a
+          - exp_labels:
+              severity: warning
+              notify: security
+              user: a@example.com
+              client_ip: 192.0.2.10
+              provider: jenkins-mcp-provider
+              user_agent: Bun/1.4.4
+            exp_annotations:
+              summary: A revoked OAuth refresh token of a@example.com was presented to Authentik
+              description: >-
+                Authentik refused a refresh token of a@example.com on jenkins-mcp-provider that it had already
+                rotated or revoked. The request came from 192.0.2.10 with the user agent Bun/1.4.4. Two clients
+                that share one token store and refresh at the same time cause this, and so does a stolen token.
+                Ask the user whether the IP is theirs and whether they run several clients. Runbook:
+                docs/runbooks/authentik-security-alerts.md.
+      - eval_time: 4m
+        alertname: AuthentikRefreshTokenReplayed
+        exp_alerts: *detailed_a
+
+  - name: a replay without the per-client series mails the fallback after 1m
+    interval: 1m
+    input_series:
+      - series: 'authentik:refresh_token_replays:count5m'
+        values: '1 1 1 1 1'
+    alert_rule_test:
+      - eval_time: 0m
+        alertname: AuthentikRefreshTokenReplayed
+        exp_alerts: []
+      - eval_time: 1m
+        alertname: AuthentikRefreshTokenReplayed
+        exp_alerts: &fallback
+          - exp_labels:
+              severity: warning
+              notify: security
+              detail: missing
+            exp_annotations:
+              summary: A revoked OAuth refresh token was presented to Authentik, the client details are missing
+              description: >-
+                Authentik refused a refresh token that it had already rotated or revoked, and the user and the
+                client IP of the request did not reach Mimir. Read them from the Authentik server log line
+                "Revoked refresh token was used". Treat the request as a stolen token until the user confirms
+                the IP. Runbook: docs/runbooks/authentik-security-alerts.md.
+
+  - name: two replays with details for one mail the detailed alert and the fallback
+    interval: 1m
+    input_series:
+      - series: 'authentik:refresh_token_replays:count5m'
+        values: '2 2 2 2 2'
+      - series: 'authentik:refresh_token_replays_by_client:count5m{user="a@example.com", client_ip="192.0.2.10", provider="jenkins-mcp-provider", user_agent="Bun/1.4.4"}'
+        values: '1 1 1 1 1'
+    alert_rule_test:
+      - eval_time: 0m
+        alertname: AuthentikRefreshTokenReplayed
+        exp_alerts: *detailed_a
+      - eval_time: 1m
+        alertname: AuthentikRefreshTokenReplayed
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              notify: security
+              user: a@example.com
+              client_ip: 192.0.2.10
+              provider: jenkins-mcp-provider
+              user_agent: Bun/1.4.4
+            exp_annotations:
+              summary: A revoked OAuth refresh token of a@example.com was presented to Authentik
+              description: >-
+                Authentik refused a refresh token of a@example.com on jenkins-mcp-provider that it had already
+                rotated or revoked. The request came from 192.0.2.10 with the user agent Bun/1.4.4. Two clients
+                that share one token store and refresh at the same time cause this, and so does a stolen token.
+                Ask the user whether the IP is theirs and whether they run several clients. Runbook:
+                docs/runbooks/authentik-security-alerts.md.
+          - exp_labels:
+              severity: warning
+              notify: security
+              detail: missing
+            exp_annotations:
+              summary: A revoked OAuth refresh token was presented to Authentik, the client details are missing
+              description: >-
+                Authentik refused a refresh token that it had already rotated or revoked, and the user and the
+                client IP of the request did not reach Mimir. Read them from the Authentik server log line
+                "Revoked refresh token was used". Treat the request as a stolen token until the user confirms
+                the IP. Runbook: docs/runbooks/authentik-security-alerts.md.
+
+  - name: no replay mails nothing
+    interval: 1m
+    input_series:
+      - series: 'up{job="unrelated"}'
+        values: '1 1 1 1 1'
+    alert_rule_test:
+      - eval_time: 0m
+        alertname: AuthentikRefreshTokenReplayed
+        exp_alerts: []
+      - eval_time: 3m
+        alertname: AuthentikRefreshTokenReplayed
+        exp_alerts: []
+
+  - name: the per-client series arriving one evaluation late does not mail the fallback
+    interval: 1m
+    input_series:
+      - series: 'authentik:refresh_token_replays:count5m'
+        values: '1 1 1 1 1'
+      - series: 'authentik:refresh_token_replays_by_client:count5m{user="a@example.com", client_ip="192.0.2.10", provider="jenkins-mcp-provider", user_agent="Bun/1.4.4"}'
+        values: '_ 1 1 1 1'
+    alert_rule_test:
+      - eval_time: 0m
+        alertname: AuthentikRefreshTokenReplayed
+        exp_alerts: []
+      - eval_time: 1m
+        alertname: AuthentikRefreshTokenReplayed
+        exp_alerts: *detailed_a
+      - eval_time: 4m
+        alertname: AuthentikRefreshTokenReplayed
+        exp_alerts: *detailed_a
+
+  - name: two clients mail two detailed alerts and no fallback
+    interval: 1m
+    input_series:
+      - series: 'authentik:refresh_token_replays:count5m'
+        values: '2 2 2 2 2'
+      - series: 'authentik:refresh_token_replays_by_client:count5m{user="a@example.com", client_ip="192.0.2.10", provider="jenkins-mcp-provider", user_agent="Bun/1.4.4"}'
+        values: '1 1 1 1 1'
+      - series: 'authentik:refresh_token_replays_by_client:count5m{user="b@example.com", client_ip="198.51.100.7", provider="headlamp-provider", user_agent="Go-http-client/2.0"}'
+        values: '1 1 1 1 1'
+    alert_rule_test:
+      - eval_time: 2m
+        alertname: AuthentikRefreshTokenReplayed
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              notify: security
+              user: a@example.com
+              client_ip: 192.0.2.10
+              provider: jenkins-mcp-provider
+              user_agent: Bun/1.4.4
+            exp_annotations:
+              summary: A revoked OAuth refresh token of a@example.com was presented to Authentik
+              description: >-
+                Authentik refused a refresh token of a@example.com on jenkins-mcp-provider that it had already
+                rotated or revoked. The request came from 192.0.2.10 with the user agent Bun/1.4.4. Two clients
+                that share one token store and refresh at the same time cause this, and so does a stolen token.
+                Ask the user whether the IP is theirs and whether they run several clients. Runbook:
+                docs/runbooks/authentik-security-alerts.md.
+          - exp_labels:
+              severity: warning
+              notify: security
+              user: b@example.com
+              client_ip: 198.51.100.7
+              provider: headlamp-provider
+              user_agent: Go-http-client/2.0
+            exp_annotations:
+              summary: A revoked OAuth refresh token of b@example.com was presented to Authentik
+              description: >-
+                Authentik refused a refresh token of b@example.com on headlamp-provider that it had already
+                rotated or revoked. The request came from 198.51.100.7 with the user agent Go-http-client/2.0.
+                Two clients that share one token store and refresh at the same time cause this, and so does a
+                stolen token. Ask the user whether the IP is theirs and whether they run several clients.
+                Runbook: docs/runbooks/authentik-security-alerts.md.
