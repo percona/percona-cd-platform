@@ -160,6 +160,7 @@ from mcp_jenkins.server import (  # noqa: F401, E402
     build,
     build_artifact_search,
     build_export,
+    build_find,
     fleet,
     item,
     node,

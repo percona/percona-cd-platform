@@ -39,6 +39,8 @@ the export tools (`export_build_log`, `export_build_artifact`), which stream to 
 - `get_build_console_tail` returns at most 5000 lines and 1 MiB of the end of the log.
 - `get_build_test_report` returns at most 1000 cases without stdout or stderr, and refuses a report
   body over 32 MiB.
+- `find_last_build` reads at most 500 builds per job and 500 jobs per call, checks stage names in at
+  most 50 builds per job, and stops after 300 seconds. It returns `next_cursor` to continue.
 - The archive tools refuse a tar member whose pax, long-name or sparse headers pass 1 MiB.
 - At most 4 inline artifact reads and 2 test report reads run at once. A call that waits more than
   30 seconds for a slot gets a busy error and can retry.
@@ -65,7 +67,7 @@ Facts that apply to every client:
   `get_node_config` (raw config.xml) and `get_build_scripts` (pipeline script), which are gated to
   `jenkins-mcp-writers`. The operate tier (build, replay, stop, cancel) and the manage tier (create,
   update, delete job definitions) are served only to members of the `jenkins-mcp-writers` Authentik
-  group, enforced per call. Node-config and script mutation are never exposed. 46 tools total (38 read,
+  group, enforced per call. Node-config and script mutation are never exposed. 47 tools total (39 read,
   5 operate, 3 manage).
 - **Master selection.** Pick a master per call with the `master` argument (for example
   `master: "ps80"`), or pin a session default by sending the `x-jenkins-master` header. Allowlisted

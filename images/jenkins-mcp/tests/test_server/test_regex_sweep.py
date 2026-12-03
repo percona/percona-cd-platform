@@ -27,6 +27,7 @@ SERVER_MODULES = (
     'build',
     'build_artifact_search',
     'build_export',
+    'build_find',
     'fleet',
     'item',
     'node',
@@ -38,6 +39,9 @@ SERVER_MODULES = (
 # The sweep must at least find these, so an empty registry read cannot pass.
 KNOWN = {
     ('find_items', 'fullname_pattern'),
+    ('find_last_build', 'pattern'),
+    ('find_last_build', 'fullname_pattern'),
+    ('find_last_build', 'exclude_user_pattern'),
     ('find_items', 'class_pattern'),
     ('get_build_console_output', 'pattern'),
     ('grep_build_artifact', 'pattern'),
@@ -107,6 +111,13 @@ def equals_client(mocker):
     mocker.patch.object(
         client, 'get_build_history', side_effect=lambda **_k: [Build(number=1, url='u', building=False)]
     )
+    user_cause = {'_class': 'hudson.model.Cause$UserIdCause', 'userId': TEXT, 'shortDescription': TEXT}
+    raw_build = {
+        'number': 1,
+        'building': False,
+        'actions': [{'parameters': [{'name': TEXT, 'value': TEXT}]}, {'causes': [user_cause]}],
+    }
+    mocker.patch.object(client, 'get_job_builds_match', side_effect=lambda **_k: [raw_build])
     mocker.patch.object(client, 'stream_build_artifact', side_effect=lambda **_k: _artifact_stream())
     for name in SERVER_MODULES:
         module = importlib.import_module(f'mcp_jenkins.server.{name}')

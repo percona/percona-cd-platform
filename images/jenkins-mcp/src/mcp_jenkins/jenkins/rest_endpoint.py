@@ -55,6 +55,11 @@ JOB_ALL_BUILDS = RestEndpoint(
     '{folder}job/{name}/api/json?tree=allBuilds[number,result,timestamp,duration,building,'
     'actions[causes[shortDescription]]]{{0,{count}}}'
 )
+# One GET for find_last_build: allBuilds is not cut at 100 like builds, the range bounds it.
+JOB_ALL_BUILDS_MATCH = RestEndpoint(
+    '{folder}job/{name}/api/json?tree=allBuilds[number,result,timestamp,building,'
+    'actions[parameters[name,value],causes[userId,shortDescription]]]{{0,{count}}}'
+)
 JOB_BUILDS_WALK = RestEndpoint(
     '{folder}job/{name}/api/json?tree=builds[number,result,timestamp,duration,building,url,queueId,'
     'actions[parameters[name,value],failCount,skipCount,totalCount,causes[shortDescription]]]{{0,{count}}}'
