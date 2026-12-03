@@ -10,6 +10,12 @@ The selector uses `instance` ("<namespace>/<pod>:<container>"), which
 loki.source.kubernetes sets on every pod stream. The line filters match text
 that Authentik writes for a revoked refresh token presented at the token
 endpoint and for a SAML source mapping that raised during a login.
+
+The replay line is counted twice. The label-less count drives the alert. The
+per-client count adds user, client IP, provider and user agent from the JSON
+line, so the alert mail names them. `drop __error__` keeps a line the parser
+cannot read in the count, and `trunc` bounds the user agent, which the client
+sets.
 */}}
 apiVersion: monitoring.coreos.com/v1
 kind: PrometheusRule
@@ -27,5 +33,17 @@ spec:
       rules:
         - record: authentik:refresh_token_replays:count5m
           expr: sum(count_over_time({instance=~"{{ .Release.Namespace }}/authentik-server-.+"} |= "Revoked refresh token was used" [5m]))
+        - record: authentik:refresh_token_replays_by_client:count5m
+          expr: |
+            sum by (user, client_ip, provider, user_agent) (
+              count_over_time(
+                {instance=~"{{ .Release.Namespace }}/authentik-server-.+"}
+                  |= "Revoked refresh token was used"
+                  | json user="user.username", client_ip="client_ip", provider="context.provider.name", user_agent="context.http_request.user_agent"
+                  | drop __error__, __error_details__
+                  | label_format user_agent=`{{ "{{" }} trunc 120 .user_agent {{ "}}" }}`
+                [5m]
+              )
+            )
         - record: authentik:source_mapping_failures:count5m
           expr: sum(count_over_time({instance=~"{{ .Release.Namespace }}/authentik-server-.+"} |= "Mapping failed to evaluate" [5m]))

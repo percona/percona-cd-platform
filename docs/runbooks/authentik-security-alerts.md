@@ -45,10 +45,17 @@ To roll back, set `enabled: "false"` and merge. A deleted token cannot be restor
 
 Authentik refused a refresh token that it had already rotated or revoked. Two clients that share one token store and refresh at the same time cause this. A stolen token causes it too.
 
-1. Open the Authentik admin interface, Events, and filter on the action `suspicious_request`.
-2. Read the user, the client IP and the provider of the newest event.
-3. Ask the user whether they run more than one MCP client or session on the same login.
-4. If the user does not know the client IP, delete that user's refresh tokens for the provider and tell the user to sign in again.
+The mail names the user, the client IP, the provider and the user agent of each replay.
+
+1. Read the user, the client IP, the provider and the user agent in the mail.
+2. Ask the user whether the IP is theirs and whether they run more than one MCP client or session on the same login.
+3. If the user does not know the client IP, delete that user's refresh tokens for the provider and tell the user to sign in again.
+
+A mail with the label `detail: missing` has no client details, because the per-client series did not reach Mimir. Do this before step 1:
+
+1. Run `kubectl -n authentik logs deploy/authentik-server --since=1h | grep "Revoked refresh token was used"`.
+2. Read `user.username`, `client_ip`, `context.provider.name` and `context.http_request.user_agent` in the line.
+3. If the pod log no longer holds the line, open the Authentik admin interface, Events, and filter on the action `suspicious_request`.
 
 ## AuthentikSourceMappingFailed
 
