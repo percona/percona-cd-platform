@@ -1590,6 +1590,18 @@ class TestItem:
             {'number': 3, 'result': 'FAILURE', 'building': False, 'timestamp': 5, 'duration': 6, 'causes': []}
         ]
 
+    def test_get_job_builds_match_reads_parameters_and_causes(self, jenkins, mock_session, mocker):
+        mock_session.request.return_value = mocker.Mock(json=lambda: {'allBuilds': [{'number': 3}, 'junk']})
+
+        builds = jenkins.get_job_builds_match(fullname='folder/job', count=300)
+
+        kwargs = mock_session.request.call_args.kwargs
+        assert '/job/folder/job/job/api/json?tree=allBuilds[' in kwargs['url']
+        assert 'actions[parameters[name,value],causes[userId,shortDescription]]]' in kwargs['url']
+        assert kwargs['url'].endswith(']{0,300}')
+        assert kwargs['timeout'] == 180
+        assert builds == [{'number': 3}]
+
     def test_query_items_default_omits_parameters(self, jenkins, mock_session, mocker):
         mock_session.request.return_value = mocker.Mock(
             json=lambda: {
