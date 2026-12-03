@@ -12,6 +12,14 @@ just_ver        := "1.50.0"
 helm_version      := "3.16.4"
 helm_sha256_amd64 := "fc307327959aa38ed8f9f7e66d45492bb022a66c3e5da6063958254b9767d179"
 helm_sha256_arm64 := "d3f8f15b3d9ec8c8678fbf3280c3e5902efabe5912e2f9fcf29107efbc8ead69"
+promtool_version      := "3.16.0"
+promtool_sha256_amd64 := "68727009472a2c02e1ff7f062fd5b3e637285bffc8fc2d340c76fb449d6e0f34"
+promtool_sha256_arm64 := "fd8571b8162f4020232d886f17340bcf92e1722985ae3b4c1d096157826c0fbe"
+# lokitool parses LogQL with the parser of its own Loki release. Keep it on the
+# Loki version that the loki addon deploys.
+lokitool_version      := "3.6.7"
+lokitool_sha256_amd64 := "01b574e1a68d1d4eb2dda27d2b6c8e2b2aa9ed2a5cfbcd2be529c60f82f33791"
+lokitool_sha256_arm64 := "5cb4950675004b0e2556fd770a513cd32b78a570779e9f8b5eb288dae22b3271"
 
 # ---------- AWS context ----------
 # AWS_PROFILE / AWS_REGION come from the operator's environment. They are NEVER
@@ -51,7 +59,7 @@ ci: lint validate
 
 lint: tf-fmt-check tf-conventions tf-trivy yaml-lint actionlint zizmor
 
-validate: tf-validate manifest-validate helm-render clouds-render-check arch-pins-check bootstrap-priorityclass-check lambda-test
+validate: tf-validate manifest-validate helm-render alert-rules-check clouds-render-check arch-pins-check bootstrap-priorityclass-check lambda-test
 
 # Fail-closed arch-pin gate: no committed cluster manifest pins
 # kubernetes.io/arch to a non-arm64 arch (would strand Pending on the
@@ -449,6 +457,59 @@ _helm:
     tar -xzf "$tgz" -C "$dest" --strip-components=1 "linux-${arch}/helm"
     rm -f "$tgz"
     "$dest/helm" version --short
+
+# ---------- alert rules ----------
+# Render every PrometheusRule template and check its rules: promtool for PromQL,
+# lokitool for the Loki ruler rules, then the promtool unit tests in
+# tests/alert-rules/. Mirrors the .github/workflows/ci.yml `alert-rules` job.
+# `just alert-rules-check --out <dir>` keeps the rendered rule files.
+alert-rules-check *ARGS: _helm _promtool _lokitool
+    PATH="$(pwd)/.cache/helm:$(pwd)/.cache/promtool:$(pwd)/.cache/lokitool:$PATH" uv run --with pyyaml python3 scripts/check_alert_rules.py {{ARGS}}
+
+# Download + sha256-verify the pinned promtool into .cache/promtool (idempotent,
+# arch-detected). Pins mirror .github/workflows/ci.yml.
+_promtool:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    dest=".cache/promtool"
+    if [ -x "$dest/promtool" ] && "$dest/promtool" --version 2>&1 | grep -q "version {{promtool_version}} "; then
+      exit 0
+    fi
+    case "$(uname -m)" in
+      x86_64|amd64)  arch=amd64; sha="{{promtool_sha256_amd64}}" ;;
+      aarch64|arm64) arch=arm64; sha="{{promtool_sha256_arm64}}" ;;
+      *) echo "unsupported arch: $(uname -m)" >&2; exit 1 ;;
+    esac
+    mkdir -p "$dest"
+    tgz="$(mktemp)"
+    curl -fsSL -o "$tgz" "https://github.com/prometheus/prometheus/releases/download/v{{promtool_version}}/prometheus-{{promtool_version}}.linux-${arch}.tar.gz"
+    echo "${sha}  ${tgz}" | sha256sum -c -
+    tar -xzf "$tgz" -C "$dest" --strip-components=1 "prometheus-{{promtool_version}}.linux-${arch}/promtool"
+    rm -f "$tgz"
+    "$dest/promtool" --version
+
+# Download + sha256-verify the pinned lokitool into .cache/lokitool (idempotent,
+# arch-detected). Pins mirror .github/workflows/ci.yml.
+_lokitool:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    dest=".cache/lokitool"
+    if [ -x "$dest/lokitool" ] && "$dest/lokitool" version 2>&1 | grep -q "version {{lokitool_version}} "; then
+      exit 0
+    fi
+    case "$(uname -m)" in
+      x86_64|amd64)  arch=amd64; sha="{{lokitool_sha256_amd64}}" ;;
+      aarch64|arm64) arch=arm64; sha="{{lokitool_sha256_arm64}}" ;;
+      *) echo "unsupported arch: $(uname -m)" >&2; exit 1 ;;
+    esac
+    mkdir -p "$dest"
+    zip="$(mktemp)"
+    curl -fsSL -o "$zip" "https://github.com/grafana/loki/releases/download/v{{lokitool_version}}/lokitool-linux-${arch}.zip"
+    echo "${sha}  ${zip}" | sha256sum -c -
+    unzip -p "$zip" "lokitool-linux-${arch}" > "$dest/lokitool"
+    chmod +x "$dest/lokitool"
+    rm -f "$zip"
+    "$dest/lokitool" version
 
 # ---------- workflow security ----------
 actionlint:

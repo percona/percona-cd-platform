@@ -132,6 +132,13 @@ Renders the per-instance Jenkins controller chart and asserts the values reach t
 `jenkins` subchart (image / Retain PVC / ALB group / ClusterIP agent Service /
 node-pool pin). Guards the `jenkins:`-scoping regression. Run via `just helm-render`.
 
+[`check_alert_rules.py`](check_alert_rules.py)
+Renders every `PrometheusRule` template of the addon charts and checks the rules:
+`promtool check rules` for PromQL, `lokitool rules lint` for the Loki ruler rules,
+then the `promtool` unit tests in `tests/alert-rules/<addon>/`. Fail-closed: an empty
+render, a rule outside an addon `templates/` folder and tests without rules all fail.
+Run via `just alert-rules-check` (`--out <dir>` keeps the rendered rule files).
+
 [`refresh-fork-locks.sh`](refresh-fork-locks.sh)
 Recorded-pin auto-bump for the `ec2` / `hetzner-cloud` fork plugins: rewrites
 `images/jenkins/percona-plugins.lock.json` to the latest `.percona.` release

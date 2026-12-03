@@ -168,6 +168,49 @@ jobs:
       - name: jenkins chart render-check
         run: scripts/jenkins-chart-render-check.sh
 
+  alert-rules:
+    name: alert rules check
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    # Renders every PrometheusRule template and checks the rules in it: promtool
+    # for PromQL, lokitool for the Loki ruler rules, then the promtool unit tests
+    # in tests/alert-rules/. kubeconform skips templates/, so this job is the gate
+    # that reads the rule expressions. Pins mirror the justfile.
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - name: pip install pyyaml
+        run: pip install pyyaml
+      - name: install helm (pinned + sha-verified)
+        working-directory: ${{ runner.temp }}
+        run: |
+          curl -fsSL -o helm.tgz https://get.helm.sh/helm-v3.16.4-linux-amd64.tar.gz
+          echo "fc307327959aa38ed8f9f7e66d45492bb022a66c3e5da6063958254b9767d179  helm.tgz" | sha256sum -c -
+          tar -xzf helm.tgz linux-amd64/helm
+          sudo mv linux-amd64/helm /usr/local/bin/
+      - name: install promtool (pinned + sha-verified)
+        working-directory: ${{ runner.temp }}
+        run: |
+          curl -fsSL -o prometheus.tgz \
+            https://github.com/prometheus/prometheus/releases/download/v3.16.0/prometheus-3.16.0.linux-amd64.tar.gz
+          echo "68727009472a2c02e1ff7f062fd5b3e637285bffc8fc2d340c76fb449d6e0f34  prometheus.tgz" | sha256sum -c -
+          tar -xzf prometheus.tgz prometheus-3.16.0.linux-amd64/promtool
+          sudo mv prometheus-3.16.0.linux-amd64/promtool /usr/local/bin/
+      - name: install lokitool (pinned + sha-verified)
+        working-directory: ${{ runner.temp }}
+        run: |
+          curl -fsSL -o lokitool.zip \
+            https://github.com/grafana/loki/releases/download/v3.6.7/lokitool-linux-amd64.zip
+          echo "01b574e1a68d1d4eb2dda27d2b6c8e2b2aa9ed2a5cfbcd2be529c60f82f33791  lokitool.zip" | sha256sum -c -
+          unzip -q lokitool.zip lokitool-linux-amd64
+          sudo install -m 0755 lokitool-linux-amd64 /usr/local/bin/lokitool
+      - name: alert rules check
+        run: python3 scripts/check_alert_rules.py
+
   lambda-pytest:
     name: cleanup-lambda + reconciler tests
     runs-on: ubuntu-24.04
@@ -240,6 +283,7 @@ jobs:
       - yaml
       - clouds-catalog-drift
       - helm-render
+      - alert-rules
       - lambda-pytest
       - jenkins-mcp-changes
       - jenkins-mcp-tests
