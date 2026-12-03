@@ -146,13 +146,13 @@ jobs:
 
       # --- AWS creds appear here; everything after is privileged ---
       - name: configure AWS credentials (OIDC)
-        uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd  # v6.3.0
+        uses: aws-actions/configure-aws-credentials@45666896f5d8e0f10ae255413f3a4cdd03bdc8f5  # v6.3.1
         with:
           role-to-assume: ${{ secrets.SNAPSCHEDULER_IMAGE_PUSH_ROLE_ARN }}
           aws-region: ${{ env.AWS_REGION }}
       - name: ECR login
         id: ecr
-        uses: aws-actions/amazon-ecr-login@03f1aad4c6c7ffd436567f42f9384779290529bd  # v2
+        uses: aws-actions/amazon-ecr-login@7290e214a610b32bc0eef81748948b6d466a8783  # v2
       # The repo is tag-IMMUTABLE: a workflow_dispatch re-run at the same commit
       # would compute the same <version>-<sha> tag and the push would fail
       # opaquely. Fail early with a clear message instead.
