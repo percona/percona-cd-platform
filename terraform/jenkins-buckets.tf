@@ -92,20 +92,17 @@ import {
   id       = "ps-build-cache"
 }
 
-# Left fully open on purpose: build scripts upload cache objects with
-# public-read object ACLs that consumers fetch anonymously.
+# Pipelines still upload with public-read object ACLs, so block_public_acls
+# stays off until they stop. ignore_public_acls keeps every object private.
 #trivy:ignore:AVD-AWS-0086
-#trivy:ignore:AVD-AWS-0087
-#trivy:ignore:AVD-AWS-0091
-#trivy:ignore:AVD-AWS-0093
 resource "aws_s3_bucket_public_access_block" "ps_build_cache" {
   provider = aws.us-east-2
   bucket   = aws_s3_bucket.ps_build_cache.id
 
   block_public_acls       = false
-  block_public_policy     = false
-  ignore_public_acls      = false
-  restrict_public_buckets = false
+  block_public_policy     = true
+  ignore_public_acls      = true
+  restrict_public_buckets = true
 }
 
 import {
@@ -294,11 +291,6 @@ import {
   id       = "pxc-build-cache"
 }
 
-# No public-access block: build scripts upload objects with public-read ACLs that consumers fetch anonymously.
-#trivy:ignore:AVD-AWS-0086
-#trivy:ignore:AVD-AWS-0087
-#trivy:ignore:AVD-AWS-0091
-#trivy:ignore:AVD-AWS-0093
 resource "aws_s3_bucket" "pxc_build_cache" {
   provider = aws.us-west-2
   bucket   = "pxc-build-cache"
@@ -402,6 +394,25 @@ resource "aws_s3_bucket_lifecycle_configuration" "pxc_build_cache" {
       days_after_initiation = 30
     }
   }
+}
+
+import {
+  provider = aws.us-west-2
+  to       = aws_s3_bucket_public_access_block.pxc_build_cache
+  id       = "pxc-build-cache"
+}
+
+# Pipelines still upload with public-read object ACLs, so block_public_acls
+# stays off until they stop. ignore_public_acls keeps every object private.
+#trivy:ignore:AVD-AWS-0086
+resource "aws_s3_bucket_public_access_block" "pxc_build_cache" {
+  provider = aws.us-west-2
+  bucket   = aws_s3_bucket.pxc_build_cache.id
+
+  block_public_acls       = false
+  block_public_policy     = true
+  ignore_public_acls      = true
+  restrict_public_buckets = true
 }
 
 # ---------------------------------------------------------------------------
