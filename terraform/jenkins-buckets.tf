@@ -544,19 +544,17 @@ import {
   id       = "pxb-build-cache"
 }
 
-# Left fully open on purpose: PXB pipelines upload cache objects with public-read ACLs that consumers fetch anonymously.
+# Some pipelines still upload with public-read object ACLs, so block_public_acls
+# stays off until they stop. ignore_public_acls keeps every object private.
 #trivy:ignore:AVD-AWS-0086
-#trivy:ignore:AVD-AWS-0087
-#trivy:ignore:AVD-AWS-0091
-#trivy:ignore:AVD-AWS-0093
 resource "aws_s3_bucket_public_access_block" "pxb_build_cache" {
   provider = aws.us-west-2
   bucket   = aws_s3_bucket.pxb_build_cache.id
 
   block_public_acls       = false
-  block_public_policy     = false
-  ignore_public_acls      = false
-  restrict_public_buckets = false
+  block_public_policy     = true
+  ignore_public_acls      = true
+  restrict_public_buckets = true
 }
 
 # ---------------------------------------------------------------------------
