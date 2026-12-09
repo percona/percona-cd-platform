@@ -60,7 +60,7 @@ def fleet = new EC2FleetCloud(
     false,                       // alwaysReconnect
     (Integer) 10,                // idleMinutes (NON-zero: 0 = never scale down)
     0,                           // minSize
-    16,                          // maxSize (matches TF)
+    32,                          // maxSize (matches TF)
     0,                           // minSpareSize
     1,                           // numExecutors
     true,                        // addNodeOnlyIfRunning
