@@ -6,7 +6,8 @@
 # build in every region. The masters move with a core upgrade (one instance
 # replacement each), the workers move on their own with a canary. The lookup
 # is an EXACT name match, so a new AWS release changes nothing until a release
-# string below is bumped deliberately.
+# string below is bumped deliberately. `include_deprecated` keeps a pinned
+# image resolvable after AWS deprecates it, until the release is bumped.
 #
 # Why pinned and not "latest": the previous sources resolved "latest" at PLAN
 # time (an `ami-amazon-linux-latest` SSM parameter for the masters,
@@ -53,8 +54,9 @@ locals {
 # ---------- x86_64 minimal: the Jenkins masters ----------
 
 data "aws_ami" "al2023_minimal_usw2" { # us-west-2: ps80, pxb, psmdb
-  provider = aws.us-west-2
-  owners   = ["amazon"]
+  provider           = aws.us-west-2
+  owners             = ["amazon"]
+  include_deprecated = true
 
   filter {
     name   = "name"
@@ -63,8 +65,9 @@ data "aws_ami" "al2023_minimal_usw2" { # us-west-2: ps80, pxb, psmdb
 }
 
 data "aws_ami" "al2023_minimal_euw1" { # eu-west-1: rel, cloud
-  provider = aws.eu-west-1
-  owners   = ["amazon"]
+  provider           = aws.eu-west-1
+  owners             = ["amazon"]
+  include_deprecated = true
 
   filter {
     name   = "name"
@@ -73,8 +76,9 @@ data "aws_ami" "al2023_minimal_euw1" { # eu-west-1: rel, cloud
 }
 
 data "aws_ami" "al2023_minimal_use2" { # us-east-2: pmm
-  provider = aws.us-east-2
-  owners   = ["amazon"]
+  provider           = aws.us-east-2
+  owners             = ["amazon"]
+  include_deprecated = true
 
   filter {
     name   = "name"
@@ -83,8 +87,9 @@ data "aws_ami" "al2023_minimal_use2" { # us-east-2: pmm
 }
 
 data "aws_ami" "al2023_minimal_euc1" { # eu-central-1: ps57, pg
-  provider = aws.eu-central-1
-  owners   = ["amazon"]
+  provider           = aws.eu-central-1
+  owners             = ["amazon"]
+  include_deprecated = true
 
   filter {
     name   = "name"
@@ -93,8 +98,9 @@ data "aws_ami" "al2023_minimal_euc1" { # eu-central-1: ps57, pg
 }
 
 data "aws_ami" "al2023_minimal_usw1" { # us-west-1: pxc
-  provider = aws.us-west-1
-  owners   = ["amazon"]
+  provider           = aws.us-west-1
+  owners             = ["amazon"]
+  include_deprecated = true
 
   filter {
     name   = "name"
@@ -108,8 +114,9 @@ data "aws_ami" "al2023_minimal_usw1" { # us-west-1: pxc
 # `most_recent = true` lookup (count = var.ami_id == null ? 1 : 0).
 
 data "aws_ami" "al2023_arm64_usw2" { # us-west-2: ps80, psmdb, pxb
-  provider = aws.us-west-2
-  owners   = ["amazon"]
+  provider           = aws.us-west-2
+  owners             = ["amazon"]
+  include_deprecated = true
 
   filter {
     name   = "name"
@@ -118,8 +125,9 @@ data "aws_ami" "al2023_arm64_usw2" { # us-west-2: ps80, psmdb, pxb
 }
 
 data "aws_ami" "al2023_arm64_euw1" { # eu-west-1: rel, cloud, ps3
-  provider = aws.eu-west-1
-  owners   = ["amazon"]
+  provider           = aws.eu-west-1
+  owners             = ["amazon"]
+  include_deprecated = true
 
   filter {
     name   = "name"
@@ -128,8 +136,9 @@ data "aws_ami" "al2023_arm64_euw1" { # eu-west-1: rel, cloud, ps3
 }
 
 data "aws_ami" "al2023_arm64_use2" { # us-east-2: pmm
-  provider = aws.us-east-2
-  owners   = ["amazon"]
+  provider           = aws.us-east-2
+  owners             = ["amazon"]
+  include_deprecated = true
 
   filter {
     name   = "name"
@@ -138,8 +147,9 @@ data "aws_ami" "al2023_arm64_use2" { # us-east-2: pmm
 }
 
 data "aws_ami" "al2023_arm64_euc1" { # eu-central-1: ps57, pg
-  provider = aws.eu-central-1
-  owners   = ["amazon"]
+  provider           = aws.eu-central-1
+  owners             = ["amazon"]
+  include_deprecated = true
 
   filter {
     name   = "name"
@@ -148,8 +158,9 @@ data "aws_ami" "al2023_arm64_euc1" { # eu-central-1: ps57, pg
 }
 
 data "aws_ami" "al2023_arm64_usw1" { # us-west-1: pxc
-  provider = aws.us-west-1
-  owners   = ["amazon"]
+  provider           = aws.us-west-1
+  owners             = ["amazon"]
+  include_deprecated = true
 
   filter {
     name   = "name"
