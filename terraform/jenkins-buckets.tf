@@ -164,9 +164,10 @@ resource "aws_s3_bucket_lifecycle_configuration" "ps_build_cache" {
 }
 
 # ---------------------------------------------------------------------------
-# pmm-build-cache (us-east-2): PR-build pmm-client tarballs. The bucket ACL
-# allows anonymous listing, the bucket policy allows anonymous object reads,
-# objects expire after 30 days.
+# pmm-build-cache (us-east-2): PR-build pmm-client tarballs and the PMM
+# server build cache. The bucket ACL is private, so listing needs AWS
+# credentials. The bucket policy allows anonymous object reads, objects
+# expire after 30 days.
 # ---------------------------------------------------------------------------
 
 import {
@@ -175,7 +176,7 @@ import {
   id       = "pmm-build-cache"
 }
 
-# No public-access block: the public-read bucket ACL allows anonymous listing and the bucket policy below grants anonymous object reads, both by design.
+# No public-access block: the bucket policy below grants anonymous object reads by design.
 #trivy:ignore:AVD-AWS-0086
 #trivy:ignore:AVD-AWS-0087
 #trivy:ignore:AVD-AWS-0091
@@ -220,13 +221,11 @@ import {
   id       = "pmm-build-cache,public-read"
 }
 
-# Canned public-read, the same grant set CloudFormation declared: owner
-# FULL_CONTROL plus AllUsers READ (bucket listing only).
-#trivy:ignore:AVD-AWS-0092
+# Canned private: owner FULL_CONTROL only, no anonymous listing.
 resource "aws_s3_bucket_acl" "pmm_build_cache" {
   provider = aws.us-east-2
   bucket   = aws_s3_bucket.pmm_build_cache.id
-  acl      = "public-read"
+  acl      = "private"
 }
 
 import {
