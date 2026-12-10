@@ -21,8 +21,8 @@ auditArchive:
 # empty digest falls back to the tag.
 image:
   repository: percona-cd/jenkins-mcp
-  tag: "0.10.15-8cada1756236"
-  digest: "sha256:be003103588f0f1704bcb1053d1a22e8e4acb6ac28ebb5c4485a8ca66b49c155"
+  tag: "0.10.16-2964ee7e9ab3"
+  digest: "sha256:3ddb01f3b8090b074f7805bf067c31ece9e059d8513e1fc8f1c54d6f9c74045d"
   pullPolicy: IfNotPresent
 
 replicaCount: 2
