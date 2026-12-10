@@ -60,7 +60,7 @@ Facts that apply to every client:
   so the gateway uses one pre-registered public (PKCE) client, `client_id: jenkins-mcp`, with no
   client secret. Every client must be told this id explicitly (nothing auto-discovers it), and the
   field name differs per client: Claude Code uses `--client-id` / `oauth.clientId`, Cursor uses
-  `auth.CLIENT_ID`. Omit it and the client falls back to DCR and fails with "does not support
+  `auth.CLIENT_ID`, Codex CLI uses `--oauth-client-id`. Omit it and the client falls back to DCR and fails with "does not support
   dynamic client registration".
 - **Access.** Reads are open to any authenticated Percona user (including downloading a large log or
   artifact to a short-lived signed S3 URL), except `get_item_config`, `search_item_configs`,
@@ -135,6 +135,20 @@ restart Cursor (not just toggle the server), then click Connect for the browser 
 gateway already allowlists Cursor's redirect URIs, so no redirect setup is needed. The `headers`
 block is optional. Drop it to choose a master per call instead. If you hit `invalid_scope`, update
 Cursor to v2.6.19 or later.
+
+### Codex CLI
+
+Add the gateway with the pre-registered client id. Codex detects OAuth and opens the Authentik /
+JumpCloud login right away:
+
+```bash
+codex mcp add jenkins-mcp --url https://jenkins-mcp.cd.percona.com/mcp --oauth-client-id jenkins-mcp
+```
+
+Use the URL exactly as shown, with no trailing slash. Codex appends an ID derived from the URL to
+its loopback callback (`http://127.0.0.1:<port>/callback/<id>`), and Authentik allowlists only the
+ID of this URL. Over SSH, run `codex mcp login jenkins-mcp --no-browser` and paste the callback
+URL back. Run the same `codex mcp login jenkins-mcp` to sign in again after a token expires.
 
 ### Claude (web, Desktop, mobile)
 
@@ -233,7 +247,8 @@ then click Connect.
 
 **"does not support dynamic client registration"** means the client id is missing. Authentik has no
 DCR, so every client must be told `jenkins-mcp` explicitly, and the field name differs per client
-(`--client-id` / `oauth.clientId` in Claude Code, `auth.CLIENT_ID` in Cursor).
+(`--client-id` / `oauth.clientId` in Claude Code, `auth.CLIENT_ID` in Cursor, `--oauth-client-id`
+in Codex CLI).
 
 **"Automatic client registration isn't supported by Jenkins. Edit the connector and add an OAuth
 Client ID"** is the same fault on the hosted Claude surfaces. On your own connector, edit it and set
