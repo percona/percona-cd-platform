@@ -150,6 +150,9 @@ its loopback callback (`http://127.0.0.1:<port>/callback/<id>`), and Authentik a
 ID of this URL. Over SSH, run `codex mcp login jenkins-mcp --no-browser` and paste the callback
 URL back. Run the same `codex mcp login jenkins-mcp` to sign in again after a token expires.
 
+The read tools list `readOnlyHint`, so Codex runs them without asking. Codex asks before the
+operate tools and the two export tools, and refuses them when its approval policy is `never`.
+
 ### Claude (web, Desktop, mobile)
 
 On the hosted Claude surfaces, add a custom connector by URL:

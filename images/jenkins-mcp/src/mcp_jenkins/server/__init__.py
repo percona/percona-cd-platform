@@ -153,6 +153,11 @@ from mcp_jenkins.server.content_trust import UntrustedContentNote  # noqa: E402
 
 mcp.add_transform(UntrustedContentNote())
 
+# Read tools that change nothing list readOnlyHint, so a client runs them without asking the user.
+from mcp_jenkins.server.tool_hints import ReadOnlyHint  # noqa: E402
+
+mcp.add_transform(ReadOnlyHint())
+
 
 # Import tool modules to register them with the MCP server
 # This must happen after mcp is created so the @mcp.tool() decorators can reference it
