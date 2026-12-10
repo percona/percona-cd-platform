@@ -59,9 +59,14 @@ data:
           # mobile): the connector is added with this client_id supplied manually
           # and a blank client secret (public client; Claude sends S256 PKCE),
           # which avoids dynamic client registration entirely.
+          # The second loopback regex covers the Codex CLI, which appends its
+          # callback ID for this gateway to the path. The ID is the first 9 bytes
+          # of the SHA-256 of the public MCP URL in base64url.
           redirect_uris:
             - matching_mode: regex
               url: ^http://(127\.0\.0\.1|localhost):[0-9]+/callback$
+            - matching_mode: regex
+              url: ^http://127\.0\.0\.1:[0-9]+/callback/zomVm5uAdMBB$
             - matching_mode: strict
               url: https://www.cursor.com/agents/mcp/oauth/callback
             - matching_mode: strict
