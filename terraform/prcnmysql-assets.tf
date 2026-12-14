@@ -1,7 +1,8 @@
 # Owner: platform
 # Private S3 bucket for MySQL team presentation and release assets (slides,
 # videos, PDFs). No public access: ACLs are disabled and all four public access
-# blocks are on, so IAM is the only read path.
+# blocks are on. Viewers read through the signed CloudFront distribution in
+# prcnmysql-assets-cdn.tf.
 
 locals {
   prcnmysql_assets_bucket = "prcnmysql-assets"
@@ -14,6 +15,11 @@ resource "aws_s3_bucket" "prcnmysql_assets" {
     Name      = local.prcnmysql_assets_bucket
     component = "prcnmysql-assets"
   })
+
+  # The org tagger adds the creator tags after the create, not Terraform.
+  lifecycle {
+    ignore_changes = [tags["PerconaCreatedBy"], tags["PerconaKeyCreatedBy"]]
+  }
 }
 
 resource "aws_s3_bucket_ownership_controls" "prcnmysql_assets" {
@@ -61,6 +67,24 @@ resource "aws_s3_bucket_lifecycle_configuration" "prcnmysql_assets" {
 }
 
 data "aws_iam_policy_document" "prcnmysql_assets" {
+  statement {
+    sid       = "AllowCloudFrontRead"
+    effect    = "Allow"
+    actions   = ["s3:GetObject"]
+    resources = ["${aws_s3_bucket.prcnmysql_assets.arn}/*"]
+
+    principals {
+      type        = "Service"
+      identifiers = ["cloudfront.amazonaws.com"]
+    }
+
+    condition {
+      test     = "StringEquals"
+      variable = "AWS:SourceArn"
+      values   = [aws_cloudfront_distribution.prcnmysql_assets.arn]
+    }
+  }
+
   statement {
     sid       = "DenyInsecureTransport"
     effect    = "Deny"
