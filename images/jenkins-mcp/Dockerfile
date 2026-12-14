@@ -17,7 +17,7 @@
 # and Dependabot (docker, /images/jenkins-mcp) bumps both. The CPython patch release
 # is the newest 3.13 that the pinned uv knows, and uv checks its hash on download.
 # Refresh a pin with: docker buildx imagetools inspect <image>:<tag> --format '{{.Manifest.Digest}}'
-FROM ghcr.io/astral-sh/uv:python3.13-trixie-slim@sha256:803d2b80b6913e562837d69f037f39bfea80f51ef3f0dd0d8fdffbd95688fd6d AS build
+FROM ghcr.io/astral-sh/uv:python3.13-trixie-slim@sha256:38698d254ca91aa02369aafb0d5eddad6b1a0efae58c9cbd692b2668a7f5ea24 AS build
 
 ENV UV_PYTHON=3.13 \
     UV_PYTHON_PREFERENCE=only-managed \
@@ -44,7 +44,7 @@ RUN uv sync --frozen --no-dev
 # on a bare `docker run` (the addon also mounts a writable emptyDir here).
 RUN mkdir -p /home/app
 
-FROM gcr.io/distroless/cc-debian13:nonroot@sha256:cb87acc574abe719b6e5c547384defa2f7b1f24af9605d3f618cf852495d8be2
+FROM gcr.io/distroless/cc-debian13:nonroot@sha256:147226966a55b5d45e282d5c504872f2b0abcc2ef2a3a7eba44f8e175f872bdd
 
 COPY --from=build /python /python
 COPY --from=build /app /app
