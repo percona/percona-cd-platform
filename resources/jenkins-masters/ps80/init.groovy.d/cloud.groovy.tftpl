@@ -920,6 +920,9 @@ capMap['i4g.2xlarge'] = '40'
 // Hetzner workers have no AWS role, so these runs need an on-demand EC2 worker.
 ondemandCapMap = [:]
 ondemandCapMap['docker-32gb-ondemand'] = '10'
+// micro-amazon holds each pipeline for its whole run, so a reclaim there
+// cancels every stage that the pipeline started on other workers.
+ondemandCapMap['micro-amazon'] = '10'
 
 typeMap = [:]
 typeMap['micro-amazon']      = 'c6a.large'
