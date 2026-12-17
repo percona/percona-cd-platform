@@ -47,6 +47,16 @@ variable "max_size" {
   default     = 2
 }
 
+variable "on_demand_percentage" {
+  description = "Share of the fleet that runs on-demand, in percent. 0 is all spot, 100 is all on-demand."
+  type        = number
+  default     = 0
+  validation {
+    condition     = var.on_demand_percentage >= 0 && var.on_demand_percentage <= 100
+    error_message = "on_demand_percentage must be between 0 and 100."
+  }
+}
+
 variable "data_volume_gb" {
   description = "Size (GiB) of the /mnt build + docker data volume on fleet workers."
   type        = number
