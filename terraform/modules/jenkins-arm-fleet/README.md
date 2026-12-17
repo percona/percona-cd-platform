@@ -26,6 +26,8 @@ plugin** (`EC2FleetCloud`). It is the automatic AWS Graviton fallback for the
   otherwise show `protect_from_scale_in true->false` churn. Hence
   `lifecycle { ignore_changes = [desired_capacity, protect_from_scale_in] }`;
   `min_size`/`max_size` stay Terraform-managed guardrails (deliberately NOT ignored).
+- **All spot by default.** `on_demand_percentage` moves a fleet to on-demand
+  where a reclaimed worker costs more than the spot saving (ps80 sets 100).
 - **Cleanup-safe.** Workers carry `iit-billing-tag = short_name` so cleanup
   Lambdas do not reap them.
 - **Agent parity.** The launch-template user-data is arch-aware (no hardcoded

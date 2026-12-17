@@ -98,9 +98,8 @@ module "ps80" {
   init_groovy_sync_schedule = "rate(30 minutes)"
 }
 
-# ARM Graviton spot fleet for the ec2-fleet plugin -- the
+# ARM Graviton fleet for the ec2-fleet plugin -- the
 # docker-aarch64 fallback when Hetzner CAX capacity is unavailable.
-# capacity-optimized across m8g/m7g/m6g.2xlarge (SPS ~9 vs ~3 single-type).
 # ec2FleetCloud.groovy points ps80's EC2FleetCloud at this ASG
 # (jenkins-ps80-arm-graviton) on the docker-32gb-aarch64 label. $0 idle
 # (min_size/desired 0); the ec2-fleet plugin drives DesiredCapacity.
@@ -118,6 +117,9 @@ module "ps80_arm_fleet" {
   ami_id                       = data.aws_ami.al2023_arm64_usw2.id
   instance_types               = ["m8g.2xlarge", "m7g.2xlarge", "m6g.2xlarge", "m7gd.2xlarge", "m6gd.2xlarge", "r8g.2xlarge", "r7g.2xlarge", "r6g.2xlarge"]
   max_size                     = 16
+  # On-demand: a parallel MTR run holds 8 test workers for hours, and one
+  # reclaimed spot worker ends the run.
+  on_demand_percentage = 100
   # Hop limit 1 keeps the worker role credentials away from bridged job
   # containers. A job that needs AWS in a container passes credentials in.
   imds_hop_limit = 1

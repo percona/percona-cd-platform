@@ -151,7 +151,7 @@ resource "aws_autoscaling_group" "this" {
   mixed_instances_policy {
     instances_distribution {
       on_demand_base_capacity                  = 0
-      on_demand_percentage_above_base_capacity = 0 # 100% spot
+      on_demand_percentage_above_base_capacity = var.on_demand_percentage
       # price-capacity-optimized (AWS-recommended): capacity-optimized concentrated
       # the whole fleet into one pool (m7g.2xlarge us-west-2b, 2026-06-08), so one
       # pool squeeze took out three workers in 25 minutes.
