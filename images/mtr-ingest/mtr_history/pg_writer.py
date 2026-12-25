@@ -57,7 +57,7 @@ def existing_build_numbers(
     """
     query = (
         "SELECT build_number FROM builds WHERE instance = %s AND job_name = %s "
-        "ORDER BY build_number DESC"
+        "AND result IS DISTINCT FROM 'UNKNOWN' ORDER BY build_number DESC"
     )
     params: list = [instance, job_name]
     if limit:
@@ -141,7 +141,11 @@ def ingest_builds(json_dir: Path, dsn: str | None = None, skip_existing: bool = 
         seen: set[tuple[str, str, int]] = set()
         if skip_existing:
             with conn.cursor() as cur:
-                cur.execute("SELECT instance, job_name, build_number FROM builds")
+                # UNKNOWN marks a row stored while running: re-ingest it.
+                cur.execute(
+                    "SELECT instance, job_name, build_number FROM builds "
+                    "WHERE result IS DISTINCT FROM 'UNKNOWN'"
+                )
                 seen = {(r[0], r[1], r[2]) for r in cur.fetchall()}
 
         for p in jsons:

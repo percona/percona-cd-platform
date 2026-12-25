@@ -212,3 +212,69 @@ def test_download_junit_xmls_no_artifacts(tmp_path):
     with patch("mtr_history.jenkins_rest_fetcher._get_json", return_value={"artifacts": []}):
         paths = download_junit_xmls("https://ps80.cd.percona.com", "some-job", 1558, tmp_path)
     assert paths == []
+
+
+# --- S3 fallback, running builds, missing tests ------------------------------
+
+from urllib.error import HTTPError  # noqa: E402
+
+from mtr_history import build_to_json  # noqa: E402
+from mtr_history.jenkins_rest_fetcher import (  # noqa: E402
+    download_junit_xmls_s3,
+    results_build_number,
+)
+
+_JUNIT_XML = (
+    b'<testsuites><testsuite name="ubuntu-noble.Debug.WORKER_1.main">'
+    b'<testcase class="main.t1" name="t1" time="1.0"/></testsuite></testsuites>'
+)
+
+
+def test_fetch_history_requests_building_flag():
+    with patch("mtr_history.jenkins_rest_fetcher._get_json", return_value={"builds": []}) as m:
+        fetch_history("https://ps80.cd.percona.com", "job", 5)
+    assert "building" in m.call_args.args[0]
+
+
+def test_normalize_detail_expected_tests_and_building():
+    payload = dict(SAMPLE_API_BUILD, building=True)
+    payload["actions"] = payload["actions"] + [
+        {"_class": "hudson.tasks.junit.TestResultAction", "failCount": 2, "skipCount": 0, "totalCount": 15215}
+    ]
+    d = _normalize_detail(payload)
+    assert d["expected_tests"] == 15215
+    assert d["building"] is True
+
+
+def test_results_build_number_prefers_binaries_param():
+    assert results_build_number({"build": 7, "parameters": []}) == 7
+    params = [{"name": "BUILD_NUMBER_BINARIES", "value": "5"}]
+    assert results_build_number({"build": 7, "parameters": params}) == 5
+
+
+def test_download_junit_xmls_s3_skips_absent_names(tmp_path):
+    def fake_urlopen(req, timeout):
+        if req.full_url.endswith("/junit_WORKER_1.xml"):
+            resp = MagicMock()
+            resp.__enter__.return_value.read.return_value = _JUNIT_XML
+            return resp
+        raise HTTPError(req.full_url, 403, "Forbidden", {}, None)
+
+    with patch("mtr_history.jenkins_rest_fetcher.urlopen", side_effect=fake_urlopen):
+        files = download_junit_xmls_s3("https://b.example", "job", 9, tmp_path)
+    assert [f.name for f in files] == ["junit_WORKER_1.xml"]
+
+
+def test_process_build_rest_raises_when_tests_expected_but_none_parsed(tmp_path):
+    detail = _normalize_detail(dict(SAMPLE_API_BUILD, actions=SAMPLE_API_BUILD["actions"] + [
+        {"_class": "hudson.tasks.junit.TestResultAction", "totalCount": 10}
+    ]))
+    with patch("mtr_history.jenkins_rest_fetcher.fetch_detail", return_value=detail), \
+         patch("mtr_history.jenkins_rest_fetcher.download_junit_xmls", return_value=[]), \
+         patch("mtr_history.jenkins_rest_fetcher.download_junit_xmls_s3", return_value=[]):
+        with pytest.raises(build_to_json.MissingTestsError):
+            build_to_json.process_build_rest(
+                "https://ps80.cd.percona.com", "job", 1558, tmp_path,
+                xml_base_url="https://b.example",
+            )
+    assert not list(tmp_path.glob("*.json"))

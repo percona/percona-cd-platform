@@ -272,6 +272,10 @@ def process_build(
     return out_path
 
 
+class MissingTestsError(RuntimeError):
+    """Jenkins recorded tests for a build, but no junit XML could be parsed."""
+
+
 def process_build_rest(
     base_url: str,
     job: str,
@@ -282,8 +286,13 @@ def process_build_rest(
     force: bool = False,
     keep_xml: bool = False,
     history_entry: dict | None = None,
+    xml_base_url: str | None = None,
 ) -> Path | None:
-    """Like process_build() but uses the REST API fetcher instead of the Rust CLI."""
+    """Like process_build() but uses the REST API fetcher instead of the Rust CLI.
+
+    Junit XMLs come from the build artifacts, else from ``xml_base_url`` (the
+    S3 copy). Raises MissingTestsError when Jenkins counts tests but none parse.
+    """
     builds_dir.mkdir(parents=True, exist_ok=True)
     # Derive instance from base_url for the filename.
     instance = base_url.split("://", 1)[-1].split(".")[0] if "://" in base_url else "unknown"
@@ -309,6 +318,10 @@ def process_build_rest(
         xml_files = jenkins_rest_fetcher.download_junit_xmls(
             base_url, job, build_number, xml_dir, username, token,
         )
+        if not xml_files and xml_base_url:
+            xml_files = jenkins_rest_fetcher.download_junit_xmls_s3(
+                xml_base_url, job, jenkins_rest_fetcher.results_build_number(detail), xml_dir,
+            )
     except jenkins_rest_fetcher.JenkinsFetchError as e:
         build = _tombstone(
             instance, job, build_number,
@@ -321,6 +334,13 @@ def process_build_rest(
         records, warnings = junit_parser.parse_all_junit_files(xml_dir)
     else:
         records, warnings = [], []
+
+    expected = int(detail.get("expected_tests") or 0)
+    if expected and not records:
+        shutil.rmtree(xml_dir, ignore_errors=True)
+        raise MissingTestsError(
+            f"build {build_number}: Jenkins recorded {expected} tests, no junit XML parsed"
+        )
 
     build = Build(
         build_number=detail.get("build") or build_number,

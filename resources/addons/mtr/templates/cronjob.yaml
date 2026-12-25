@@ -49,11 +49,14 @@ spec:
                   echo "==> pg-skip-list (already-ingested builds)"
                   SKIP=$(mtr-backfill pg-skip-list --base-url "$JENKINS_URL" --job "$JENKINS_JOB")
                   echo "==> fetch-rest (new builds, all results)"
+                  FETCH_RC=0
                   mtr-backfill fetch-rest --base-url "$JENKINS_URL" --job "$JENKINS_JOB" \
                     --limit {{ .Values.ingest.limit }} --result-filter "" \
-                    --skip-builds "$SKIP" --builds-dir /tmp/builds
+                    --xml-base-url {{ .Values.ingest.xmlBaseUrl | quote }} \
+                    --skip-builds "$SKIP" --builds-dir /tmp/builds || FETCH_RC=$?
                   echo "==> ingest-pg (UPSERT into Postgres)"
                   mtr-backfill ingest-pg --json-dir /tmp/builds
+                  exit "$FETCH_RC"
               env:
                 - name: JENKINS_URL
                   value: {{ .Values.ingest.jenkins.url | quote }}

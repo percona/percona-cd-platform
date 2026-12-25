@@ -233,6 +233,10 @@ def rebuild(schema_version: int, builds_dir: Path, workers: int) -> None:
 @click.option("--force", is_flag=True, help="Re-fetch even if JSON already exists.")
 @click.option("--keep-xml", is_flag=True, help="Keep junit XMLs under builds/xml/.")
 @click.option("--builds-dir", type=click.Path(path_type=Path), default=Path("builds"), show_default=True)
+@click.option("--xml-base-url", default=None,
+              help="Public S3 base that holds the junit XMLs when a build archives none.")
+@click.option("--only-builds", default=None,
+              help="Comma-separated build numbers to process (repair runs).")
 def fetch_rest(
     base_url: str,
     job: str,
@@ -243,8 +247,13 @@ def fetch_rest(
     force: bool,
     keep_xml: bool,
     builds_dir: Path,
+    xml_base_url: str | None,
+    only_builds: str | None,
 ) -> None:
-    """Fetch builds via Jenkins REST API (no Rust CLI needed)."""
+    """Fetch builds via Jenkins REST API (no Rust CLI needed).
+
+    Running builds are left for a later run. Exits 1 when any build errors.
+    """
     username = os.environ.get("JENKINS_USER")
     token = os.environ.get("JENKINS_TOKEN")
 
@@ -254,6 +263,16 @@ def fetch_rest(
     except jenkins_rest_fetcher.JenkinsFetchError as e:
         click.echo(f"ERROR: {e}", err=True)
         raise SystemExit(1)
+
+    running = [e for e in history if e.get("building")]
+    if running:
+        history = [e for e in history if not e.get("building")]
+        click.echo(f"  {len(running)} still running, left for a later run")
+
+    if only_builds:
+        wanted = {int(b) for b in only_builds.split(",") if b.strip()}
+        history = [e for e in history if int(e["number"]) in wanted]
+        click.echo(f"  {len(history)} builds selected by --only-builds")
 
     allowed = {r.strip() for r in result_filter.split(",")} if result_filter else set()
     if allowed:
@@ -293,6 +312,7 @@ def fetch_rest(
                 force=force,
                 keep_xml=keep_xml,
                 history_entry=entry,
+                xml_base_url=xml_base_url,
             )
         except Exception as e:  # noqa: BLE001
             return n, "error", str(e)
@@ -326,6 +346,8 @@ def fetch_rest(
         f"\ndone -- processed={processed} skipped={skipped} "
         f"tombstoned={tombstoned} errored={errored}"
     )
+    if errored:
+        raise SystemExit(1)
 
 
 # --- export + merge ---------------------------------------------------------

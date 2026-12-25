@@ -130,15 +130,40 @@ def _status_and_message(tc: ET.Element) -> tuple[str, str | None]:
     if failure is not None:
         msg = failure.get("message", "")
         sysout = tc.find("system-out")
-        sysout_text = (sysout.text or "") if sysout is not None else ""
-        body = (msg + ("\n" + sysout_text if sysout_text else "")).strip()
+        detail = (failure.text or "").strip() or ((sysout.text or "") if sysout is not None else "")
+        body = (msg + ("\n" + detail if detail else "")).strip()
         if len(body.encode("utf-8")) > _MAX_FAILURE_MESSAGE_BYTES:
             body = body.encode("utf-8")[:_MAX_FAILURE_MESSAGE_BYTES].decode("utf-8", errors="ignore")
         return "fail", body or "Test failed"
     skipped = tc.find("skipped")
-    if skipped is not None:
+    if skipped is not None or tc.get("status") in ("skipped", "disabled"):
         return "skip", None
+    if tc.get("status") == "fail":
+        return "fail", "Test failed"
     return "pass", None
+
+
+# Report pseudo-tests carry an empty name in the native MTR format. The
+# WORKER-named format stored them as report.<suitename>, so keep that identity.
+_REPORT_SUITES = {"shutdown_report", "unit_tests"}
+
+
+def _native_identity(tc: ET.Element, testsuite_name: str) -> tuple[str, str]:
+    """(suite, name) for the native MTR format (<testcase suitename= combination=>)."""
+    suite = tc.get("suitename") or testsuite_name
+    name = tc.get("name") or ""
+    if not name and suite in _REPORT_SUITES:
+        return "report", suite
+    combination = tc.get("combination")
+    if name and combination:
+        name = f"{name}.{combination}"
+    return suite, name
+
+
+def _worker_from_filename(filename: str) -> str:
+    """WORKER_<N> from junit_WORKER_<N>[-big].xml. Special XMLs run on WORKER_1."""
+    m = _WORKER_RE.search(filename)
+    return f"WORKER_{m.group(1)}" if m else "WORKER_1"
 
 
 def parse_junit_file(xml_path: Path) -> list[RawTestRecord]:
@@ -159,12 +184,29 @@ def parse_junit_file(xml_path: Path) -> list[RawTestRecord]:
     records: list[RawTestRecord] = []
     for ts in suites:
         suite_name_attr = ts.get("name", "")
-        worker = _extract_worker(suite_name_attr)
+        worker = _extract_worker(suite_name_attr) or _worker_from_filename(xml_path.name)
         suite_from_testsuite = _extract_suite_from_testsuite_name(suite_name_attr)
 
         for tc in ts.findall("testcase"):
             class_attr = tc.get("class") or tc.get("classname") or ""
             name_attr = tc.get("name") or ""
+
+            if tc.get("suitename") is not None:
+                suite, name = _native_identity(tc, suite_name_attr)
+                if not suite or not name:
+                    continue
+                status, failure_message = _status_and_message(tc)
+                try:
+                    time_s = float(tc.get("time", "0"))
+                except (TypeError, ValueError):
+                    time_s = 0.0
+                records.append(RawTestRecord(
+                    suite=suite, name=name, run_context=run_context, worker=worker,
+                    big=big, status=status,  # type: ignore[arg-type]
+                    time_s=time_s, failure_message=failure_message,
+                    source_file=xml_path.name,
+                ))
+                continue
 
             # MTR encodes the test name in the `name` attribute (including any
             # variant suffix like `.row`, `.ps_protocol`, `.ps`).  The `class`

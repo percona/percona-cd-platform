@@ -72,7 +72,7 @@ def fetch_history(
 
     ``base_url`` is the Jenkins root, e.g. ``https://ps80.cd.percona.com``.
     """
-    tree = "builds[number,result,duration,timestamp]"
+    tree = "builds[number,result,duration,timestamp,building]"
     url = f"{base_url.rstrip('/')}/job/{job}/api/json?tree={tree}{{0,{limit}}}"
     payload = _get_json(url, username, token)
     builds = payload.get("builds", []) if isinstance(payload, dict) else []
@@ -124,6 +124,50 @@ def download_junit_xmls(
         _download_file(artifact_url, local_path, username, token)
         downloaded.append(local_path)
 
+    return sorted(downloaded)
+
+
+# Names the MTR pipeline writes under results/. The S3 bucket refuses listing,
+# so the fetcher probes each name and treats HTTP 403 or 404 as absent.
+S3_JUNIT_NAMES = tuple(
+    [f"junit_WORKER_{n}{big}.xml" for n in range(1, 17) for big in ("", "-big")]
+    + ["junit_ci_fs.xml", "junit_ps_protocol.xml", "junit_UNIT_TESTS.xml"]
+)
+
+
+def results_build_number(detail: dict) -> int:
+    """Build whose S3 prefix holds this build's results.
+
+    A run that reuses binaries (BUILD_NUMBER_BINARIES) syncs its results
+    under the prefix of the build that made the binaries.
+    """
+    for p in detail.get("parameters") or []:
+        if p.get("name") == "BUILD_NUMBER_BINARIES" and str(p.get("value") or "").isdigit():
+            return int(p["value"])
+    return int(detail["build"])
+
+
+def download_junit_xmls_s3(
+    xml_base_url: str, job: str, results_build: int, dest_dir: Path,
+) -> list[Path]:
+    """Download junit_*.xml from the public S3 copy under jenkins-<job>-<build>/."""
+    dest_dir.mkdir(parents=True, exist_ok=True)
+    prefix = f"{xml_base_url.rstrip('/')}/jenkins-{job}-{results_build}"
+    downloaded: list[Path] = []
+    for name in S3_JUNIT_NAMES:
+        url = f"{prefix}/{name}"
+        try:
+            with urlopen(Request(url), timeout=120) as resp:
+                body = resp.read()
+        except HTTPError as e:
+            if e.code in (403, 404):
+                continue
+            raise JenkinsFetchError(f"HTTP {e.code} for {url}: {e.reason}") from e
+        except (URLError, OSError) as e:
+            raise JenkinsFetchError(f"Request failed for {url}: {e}") from e
+        local_path = dest_dir / name
+        local_path.write_bytes(body)
+        downloaded.append(local_path)
     return sorted(downloaded)
 
 
@@ -196,8 +240,17 @@ def _normalize_detail(payload: dict) -> dict:
         for remote in remotes:
             scm.append({"remote": remote, "branch": branch_name, "sha": sha})
 
+    # The junit plugin's TestResultAction carries the count Jenkins recorded.
+    expected_tests = sum(
+        int(a.get("totalCount") or 0)
+        for a in actions
+        if isinstance(a, dict) and "totalCount" in a
+    )
+
     return {
         "build": payload.get("number"),
+        "building": bool(payload.get("building")),
+        "expected_tests": expected_tests,
         "url": payload.get("url", ""),
         "timestamp_ms": payload.get("timestamp"),
         "duration_ms": payload.get("duration"),

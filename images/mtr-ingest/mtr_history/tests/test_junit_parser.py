@@ -290,3 +290,42 @@ def test_parse_all_junit_files_handles_missing_and_bad_xml(tmp_path: Path) -> No
     assert len(records) == 1
     assert records[0].name == "t1"
     assert any("parse error" in w for w in warnings)
+
+
+# --- native MTR format (<testcase suitename= combination= status=>) ----------
+
+_NATIVE = """<?xml version="1.0" encoding="UTF-8"?>
+<testsuites tests="5" name="AllTests">
+  <testsuite name="binlog" tests="2">
+    <testcase name="b1" combination="mix" status="pass" time="1.5" suitename="binlog" />
+    <testcase name="b2" status="disabled" time="0" suitename="binlog" />
+  </testsuite>
+  <testsuite name="main" tests="1">
+    <testcase name="log_buffered-big" status="fail" time="2" suitename="main" >
+       <failure message="Test failed: Result length mismatch"><![CDATA[CURRENT_TEST: main.log_buffered-big]]></failure>
+    </testcase>
+    <testcase name="s1" status="skipped" time="0" suitename="main" comment="Not a big test" />
+  </testsuite>
+  <testsuite name="unit_tests" tests="1">
+    <testcase name="" status="fail" time="0" suitename="unit_tests" ><failure message="ctest failed"/></testcase>
+  </testsuite>
+</testsuites>
+"""
+
+
+def test_native_format_identity_status_and_worker(tmp_path):
+    from mtr_history.junit_parser import parse_junit_file
+
+    p = tmp_path / "junit_WORKER_3-big.xml"
+    p.write_text(_NATIVE)
+    recs = {(r.suite, r.name): r for r in parse_junit_file(p)}
+    assert set(recs) == {
+        ("binlog", "b1.mix"), ("binlog", "b2"), ("main", "log_buffered-big"),
+        ("main", "s1"), ("report", "unit_tests"),
+    }
+    assert recs[("binlog", "b1.mix")].status == "pass"
+    assert recs[("binlog", "b2")].status == "skip"
+    fail = recs[("main", "log_buffered-big")]
+    assert fail.status == "fail" and "Result length mismatch" in fail.failure_message
+    assert "CURRENT_TEST" in fail.failure_message
+    assert all(r.worker == "WORKER_3" and r.big for r in recs.values())
