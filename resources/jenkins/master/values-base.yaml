@@ -27,7 +27,7 @@ jenkins:
       # fixes (script-security, pipeline-groovy-lib, workflow-multibranch, gradle,
       # warnings-ng, PR #546) and forces apache-httpcomponents-client-5-api.
       # Core is LTS 2.580.3 (PR #518) with configuration-as-code 2151 (PR #644).
-      tag: "2.580.3-fc1b34982f1b35968f5ae66d80b5ccb8bedce89e"
+      tag: "2.580.3-24be5dc69dbe938b902b002180229f53899764a8"
       pullPolicy: IfNotPresent
 
     # Plugins are BAKED into the image (community via plugins.txt; the 2 Percona
