@@ -25,9 +25,12 @@ jenkins:
       # Commons Lang 3) + ec2 5.24.percona.4, and ec2-fleet 4.2.3.539 aligning ps3
       # with the EC2 masters (PR #128). It also carries the 2026-09-16 advisory
       # fixes (script-security, pipeline-groovy-lib, workflow-multibranch, gradle,
-      # warnings-ng, PR #546) and forces apache-httpcomponents-client-5-api.
+      # warnings-ng, PR #546), the 2026-12-09 ones (git, git-client,
+      # github-branch-source, pipeline-input-step, email-ext,
+      # generic-webhook-trigger, PR #676) and forces
+      # apache-httpcomponents-client-5-api.
       # Core is LTS 2.580.3 (PR #518) with configuration-as-code 2151 (PR #644).
-      tag: "2.580.3-fc1b34982f1b35968f5ae66d80b5ccb8bedce89e"
+      tag: "2.580.3-24be5dc69dbe938b902b002180229f53899764a8"
       pullPolicy: IfNotPresent
 
     # Plugins are BAKED into the image (community via plugins.txt; the 2 Percona
