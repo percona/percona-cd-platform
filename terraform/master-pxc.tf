@@ -47,6 +47,10 @@ module "pxc" {
   purchasing_option       = "on-demand"
   on_demand_instance_type = "m7i-flex.xlarge"
 
+  # Heap as a share of host memory, about 9 GiB of 16. The rest stays free for
+  # off-heap memory and the OS.
+  jvm_memory_opts = "-XX:MaxRAMPercentage=60 -XX:InitialRAMPercentage=20 -Xss4m -XX:+UseG1GC"
+
   # Distinct LT name so the module's launch template can coexist with the
   # CFN-created PXCMasterTemplate during the cutover (no name collision,
   # order-independent of delete-stack). The instance references the LT by ID.
