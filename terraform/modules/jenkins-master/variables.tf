@@ -308,13 +308,13 @@ variable "on_demand_instance_type" {
 }
 
 variable "jvm_memory_opts" {
-  description = "Memory, stack, and GC arguments for the Jenkins JVM, spliced into JAVA_OPTS in the eks_observability systemd override. The base flags and the load-bearing durabletask/hetzner.rehydrate flags are fixed in the template around it and are not overridable here. The default matches the fleet baseline. Raise it only on instances with the RAM, e.g. psmdb's 16 GiB box runs -Xms6g -Xmx8g where an 8 GiB box cannot."
+  description = "Memory, stack, and GC arguments for the Jenkins JVM, spliced into JAVA_OPTS in the eks_observability systemd override. The base flags and the load-bearing durabletask/hetzner.rehydrate flags are fixed in the template around it and are not overridable here. The default matches the fleet baseline. Raise it only on instances with the RAM, e.g. psmdb's 16 GiB box runs -Xms6g -Xmx8g where an 8 GiB box cannot. A heap can also be a share of host memory with -XX:MaxRAMPercentage in place of -Xmx."
   type        = string
   default     = "-Xms3072m -Xmx4096m -Xss4m"
 
   validation {
-    condition     = can(regex("-Xmx", var.jvm_memory_opts))
-    error_message = "jvm_memory_opts must set a -Xmx heap ceiling."
+    condition     = can(regex("-Xmx", var.jvm_memory_opts)) != can(regex("-XX:MaxRAMPercentage=", var.jvm_memory_opts))
+    error_message = "jvm_memory_opts must set exactly one heap ceiling, either -Xmx or -XX:MaxRAMPercentage."
   }
   validation {
     condition     = !can(regex("hetzner\\.rehydrate|durabletask", var.jvm_memory_opts))
@@ -328,7 +328,7 @@ variable "jvm_extra_opts" {
   default     = ""
 
   validation {
-    condition     = !can(regex("-Xm[sx]|-Xss", var.jvm_extra_opts))
+    condition     = !can(regex("-Xm[sx]|-Xss|RAMPercentage", var.jvm_extra_opts))
     error_message = "jvm_extra_opts takes -D properties only. Heap and stack sizes belong in jvm_memory_opts."
   }
   validation {
