@@ -18,12 +18,14 @@ verify (e.g. a stale tflint pin, and tools shown "TBD" while actually pinned in
 "Latest" is derived from each pin's own metadata - the Helm repo index.yaml, the
 Terraform registry, or GitHub releases - so adding or bumping a pin in those
 files needs no edit here. A chart pinned in BOTH versions.tf and an addon
-Chart.yaml is cross-checked; a mismatch is reported as DRIFT.
+Chart.yaml is cross-checked; a mismatch is reported as DRIFT and exits 1. An
+available upgrade (BUMP) is information and exits 0.
 
 Run via: just check-versions  (uv supplies pyyaml + python-hcl2)
 """
 from __future__ import annotations
 
+import functools
 import glob
 import json
 import os
@@ -77,12 +79,18 @@ def gh_latest(owner_repo: str, prefix: str | None = None) -> str:
     return "?"
 
 
-def helm_latest(repo_url: str, chart: str) -> str:
+@functools.lru_cache(maxsize=None)
+def _helm_index(repo_url: str) -> dict:
+    """One download per repo: several charts share the large Grafana and
+    prometheus-community indexes."""
     import yaml
     url = f"{repo_url.rstrip('/')}/index.yaml"
     with urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=25) as r:
-        idx = yaml.safe_load(r)
-    entries = idx.get("entries", {}).get(chart, [])
+        return yaml.safe_load(r)
+
+
+def helm_latest(repo_url: str, chart: str) -> str:
+    entries = _helm_index(repo_url).get("entries", {}).get(chart, [])
     for e in entries:  # index is semver-desc; take the first stable entry
         if "-" not in str(e.get("version", "")):
             return e["version"]
@@ -273,7 +281,7 @@ def main() -> int:
         except Exception as e:
             print(f"  AWS EKS query failed: {e}")
 
-    return 0
+    return 1 if drift else 0
 
 
 if __name__ == "__main__":

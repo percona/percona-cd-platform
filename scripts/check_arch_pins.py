@@ -25,7 +25,8 @@ Usage:
   uv run --with pyyaml python3 scripts/check_arch_pins.py            # target arm64
   uv run --with pyyaml python3 scripts/check_arch_pins.py amd64      # other target
 
-Exit 0 if no exclusion is found, 1 otherwise.
+Exit 0 if no exclusion is found, 1 otherwise. A manifest that does not parse and a
+scan dir without a single manifest both fail, so a rename cannot pass unnoticed.
 """
 
 from __future__ import annotations
@@ -102,6 +103,7 @@ def main() -> int:
     scanned = 0
 
     for scan_dir in SCAN_DIRS:
+        scanned_before = scanned
         for path in sorted((repo_root / scan_dir).rglob("*.yaml")):
             rel = str(path.relative_to(repo_root))
             if any(sub in f"/{rel}" for sub in EXCLUDE_SUBSTR):
@@ -111,16 +113,19 @@ def main() -> int:
                 continue
             try:
                 docs = list(yaml.safe_load_all(text))
-            except yaml.YAMLError:
+            except yaml.YAMLError as exc:
+                findings.append(f"{rel}: does not parse as YAML ({type(exc).__name__})")
                 continue
             scanned += 1
             for doc in docs:
                 doc_findings: list[str] = []
                 find_exclusions(doc, target, doc_findings)
                 findings.extend(f"{rel}: {f}" for f in doc_findings)
+        if scanned == scanned_before:
+            findings.append(f"{scan_dir}/: no manifest scanned, the directory is empty or was renamed")
 
     if findings:
-        print(f"check_arch_pins: FAIL (target {target}) -- manifests that exclude the target arch:")
+        print(f"check_arch_pins: FAIL (target {target}):")
         for finding in sorted(set(findings)):
             print(f"  - {finding}")
         return 1

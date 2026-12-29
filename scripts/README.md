@@ -102,7 +102,8 @@ measure what a new tool removed.
 
 [`check_versions.py`](check_versions.py)
 Version drift check for pinned tools, charts, AWS CLI. Run before bumping
-`terraform/versions.tf` or addon chart pins.
+`terraform/versions.tf` or addon chart pins. Exits 1 when one chart is pinned to
+different versions in two files. An available upgrade alone exits 0.
 
 ## Master-side install
 

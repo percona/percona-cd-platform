@@ -11,6 +11,7 @@ Read the prose first; this tool encodes it, it does not replace it.
 from __future__ import annotations
 
 import argparse
+import contextlib
 import json
 import os
 import shutil
@@ -120,7 +121,7 @@ def rb_template_change(args):
     # The saved plan is consumed (or moot); tofu rejects stale plans anyway,
     # so a lingering terraform/tfplan only confuses the next run.
     plan_file = os.path.join(ROOT, "terraform", "tfplan")
-    if os.path.exists(plan_file):
+    with contextlib.suppress(FileNotFoundError):
         os.remove(plan_file)
     evaluate_live(inst, src, args.yes)
     print("\nVERIFY:")
