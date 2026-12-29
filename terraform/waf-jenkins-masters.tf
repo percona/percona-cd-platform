@@ -29,6 +29,26 @@ resource "aws_wafv2_web_acl" "jenkins_masters" {
     allow {}
   }
 
+  # AWS keeps samples of matched requests with all their headers. These values
+  # sign a user in, so the samples and any log show REDACTED instead. The rules
+  # still see the real values.
+  data_protection_config {
+    data_protection {
+      action = "SUBSTITUTION"
+      field {
+        field_type = "SINGLE_HEADER"
+        field_keys = ["authorization", "cookie", "jenkins-crumb"]
+      }
+    }
+    data_protection {
+      action = "SUBSTITUTION"
+      field {
+        field_type = "SINGLE_QUERY_ARGUMENT"
+        field_keys = ["code", "token"]
+      }
+    }
+  }
+
   dynamic "rule" {
     for_each = local.waf_jenkins_masters_managed_groups
 
