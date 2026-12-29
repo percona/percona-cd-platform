@@ -3,6 +3,7 @@
 **Status:** Accepted (2026-05-07)
 **Supersedes:** [ADR 0009](0009-scrape-vs-remote-write-for-jenkins-fleet.md)'s "v1 ships Option A"
 **Related:** [ADR 0010](0010-distributed-lgtm.md) (alloy-gateway), [ADR 0011](0011-robustness-pass.md) (production-readiness pass)
+**Amended by:** [ADR 0053](0053-push-endpoints-rely-on-the-bearer-token-alone.md) (the address allowlist of B2 is dropped, the bearer token is the only gate)
 
 ## Context
 
