@@ -117,7 +117,7 @@ locals {
 
   snapshot_expiry_cleanup = {
     schedule = "rate(1 day)"
-    dry_run  = "true" # ships dry-run; arm after the bake-in review (cleanup-reapers.md)
+    dry_run  = "false"
     # Floor under the delete-after tag: a snapshot younger than this is never
     # deleted, so a wrong year on a fresh rollback point cannot remove it.
     min_age_days = "7"
