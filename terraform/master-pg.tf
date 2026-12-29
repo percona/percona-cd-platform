@@ -42,11 +42,10 @@ module "pg" {
   ebs_type = "gp3"
 
   # On-demand ends the last spot controller. Sized from host metrics
-  # (memory peak 6 GiB, CPU peak about half a core); heap stays at the
-  # live 4096m, set explicitly.
+  # (memory peak 6 GiB, CPU peak about half a core). The heap is the module
+  # default, a share of host memory.
   purchasing_option       = "on-demand"
   on_demand_instance_type = "c7i-flex.xlarge"
-  jvm_memory_opts         = "-Xms3072m -Xmx4096m -Xss4m"
 
   # Distinct name: the CFN PGMasterTemplate coexisted during the cutover.
   launch_template_name = "PGMasterTemplateTF"

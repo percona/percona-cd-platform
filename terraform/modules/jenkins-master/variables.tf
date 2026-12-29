@@ -308,9 +308,9 @@ variable "on_demand_instance_type" {
 }
 
 variable "jvm_memory_opts" {
-  description = "Memory, stack, and GC arguments for the Jenkins JVM, spliced into JAVA_OPTS in the eks_observability systemd override. The base flags and the load-bearing durabletask/hetzner.rehydrate flags are fixed in the template around it and are not overridable here. The default matches the fleet baseline. Raise it only on instances with the RAM, e.g. psmdb's 16 GiB box runs -Xms6g -Xmx8g where an 8 GiB box cannot. A heap can also be a share of host memory with -XX:MaxRAMPercentage in place of -Xmx."
+  description = "Memory, stack, and GC arguments for the Jenkins JVM, spliced into JAVA_OPTS in the eks_observability systemd override. The base flags and the load-bearing durabletask/hetzner.rehydrate flags are fixed in the template around it and are not overridable here. The heap is a share of host memory. The default of 50 percent fits an 8 GiB master, where the rest covers off-heap memory, Alloy and the OS and there is no swap. A 16 GiB master has room for 60."
   type        = string
-  default     = "-Xms3072m -Xmx4096m -Xss4m"
+  default     = "-XX:MaxRAMPercentage=50 -XX:InitialRAMPercentage=20 -Xss4m -XX:+UseG1GC"
 
   validation {
     condition     = can(regex("-Xmx", var.jvm_memory_opts)) != can(regex("-XX:MaxRAMPercentage=", var.jvm_memory_opts))

@@ -56,13 +56,13 @@ module "psmdb" {
   ]
 
   # On-demand to end the spot reclamations. c7i-flex.2xlarge (8 vCPU /
-  # 16 GB) matches the live master's type and clears its 8 GB JVM heap.
+  # 16 GB) leaves about 6 GiB beside its JVM heap.
   purchasing_option       = "on-demand"
   on_demand_instance_type = "c7i-flex.2xlarge"
 
-  # 8 GB heap with G1GC tuning for the 16 GiB instance. Masters on 8 GiB
-  # boxes use the module default.
-  jvm_memory_opts = "-Xms6g -Xmx8g -Xss2m -XX:+UseG1GC -XX:+AlwaysPreTouch -XX:+UseStringDeduplication -XX:MaxGCPauseMillis=200"
+  # Heap as a share of host memory, about 9 GiB of 16, with G1GC tuning.
+  # Masters on 8 GiB boxes use the module default.
+  jvm_memory_opts = "-XX:MaxRAMPercentage=60 -XX:InitialRAMPercentage=20 -Xss2m -XX:+UseG1GC -XX:+AlwaysPreTouch -XX:+UseStringDeduplication -XX:MaxGCPauseMillis=200"
 
   # No history lookup in the JUnit step. With one shared history of 550k+
   # test cases per build, the default lookup of 25 earlier builds per
