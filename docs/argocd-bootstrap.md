@@ -213,9 +213,8 @@ sequenceDiagram
   its chart under ServerSideApply.
 - Ordering is eventual consistency, not choreography: addons retry until
   their CRDs exist. The deliberate exceptions: sync wave -100 on the
-  priority classes (everything references them), wave 1 on the
-  snapscheduler schedules (operator first), and
-  `SkipDryRunOnMissingResource` on the CNPG Cluster resource.
+  priority classes (everything references them) and wave 1 on the
+  snapscheduler schedules (operator first).
 
 ## Operations
 

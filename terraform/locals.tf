@@ -56,7 +56,7 @@ locals {
     }
     prometheus_system = {
       # Non-burstable Graviton for the obs-state singletons (Grafana,
-      # Authentik PG, mtr-pg); multi-family covers per-AZ capacity.
+      # Authentik PG); multi-family covers per-AZ capacity.
       instance_types = ["m7g.large", "m8g.large"]
       min_size       = 1
       desired_size   = 1

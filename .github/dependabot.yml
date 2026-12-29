@@ -8,8 +8,8 @@
 #     drift.
 #   - docker: the Jenkins controller base image; PRs trigger the
 #     build-jenkins-image validate job (build + smoke, no push).
-#   - uv for images/mtr-ingest and images/jenkins-endpoint-reconciler: their
-#     Python locks. PRs trigger the matching image validate job.
+#   - uv for images/jenkins-endpoint-reconciler: its Python lock. PRs trigger
+#     the image validate job.
 #   - docker + uv for images/jenkins-mcp: the gateway base image digest and
 #     its Python lock (pyproject.toml + uv.lock). PRs trigger the
 #     build-jenkins-mcp-image validate job and the jenkins-mcp tests in ci-gate.
@@ -63,15 +63,6 @@ updates:
       day: monday
     groups:
       jenkins-mcp-deps:
-        patterns: ["*"]
-
-  - package-ecosystem: uv
-    directory: /images/mtr-ingest
-    schedule:
-      interval: weekly
-      day: monday
-    groups:
-      mtr-ingest-deps:
         patterns: ["*"]
 
   - package-ecosystem: uv

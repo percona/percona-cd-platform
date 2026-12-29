@@ -434,9 +434,8 @@ App-of-Apps (`argocd-bootstrap/root`) fans out to ApplicationSets reconciling
   priorityclasses, prometheus-operator-crds, snapscheduler
 - **Identity:** authentik, headlamp
 - **Observability:** mimir, loki, tempo, grafana, alloy, alloy-gateway,
-  prometheus-node-exporter, kube-state-metrics, mtr
+  prometheus-node-exporter, kube-state-metrics
 - **Jenkins:** jenkins-ingress, jenkins-endpoint-reconciler, jenkins-ps3-k8s
-- **Data:** cloudnative-pg
 
 ### Resilience mechanisms (EC2 controllers)
 

@@ -53,7 +53,6 @@ clusterSecretStore:
     - headlamp
     - jenkins-mcp
     - jenkins-ps3-k8s
-    - mtr
 
 # Deny namespaced AWS SecretStores and the namespaced AWS generators. Without a
 # credential of their own they run on the operator's Pod Identity role, which

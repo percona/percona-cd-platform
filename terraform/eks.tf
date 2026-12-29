@@ -145,13 +145,12 @@ module "eks" {
       desired_size   = local.ng.prometheus_system.desired_size
       max_size       = local.ng.prometheus_system.max_size
       subnet_ids     = [module.vpc.private_subnets[0]] # var.monitoring_az pinned (us-east-1a)
-      # Pin the AMI release; Authentik PG / Grafana / MTR-PG PDBs block evictions
+      # Pin the AMI release; Authentik PG / Grafana PDBs block evictions
       # during a rolling drain, so version bumps must be explicit. With max_size=2
       # the MNG rolling update surges a fresh node before draining the old (the
       # landing spot for the evicted stateful singles), and force_update_version
       # lets the drain proceed past the zero-disruption PDBs
-      # (mtr-pg-primary ALLOWED=0, single-replica authentik-postgresql, Grafana
-      # minAvailable=1 with both replicas co-located). See
+      # (single-replica authentik-postgresql, Grafana minAvailable=1). See
       # docs/runbooks/mng-label-taint-changes.md: AMI bumps are the case where
       # rolling IS intended; pair with force.
       ami_release_version            = "1.35.5-20260520"
