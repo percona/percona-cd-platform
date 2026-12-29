@@ -63,6 +63,8 @@ jobs:
         with:
           context: images/snapscheduler
           platforms: linux/amd64
+          cache-from: type=gha,scope=snapscheduler-amd64
+          cache-to: type=gha,mode=max,scope=snapscheduler-amd64
           load: true
           push: false
           tags: snapscheduler:pr-amd64-${{ github.sha }}
@@ -79,6 +81,8 @@ jobs:
         with:
           context: images/snapscheduler
           platforms: linux/arm64
+          cache-from: type=gha,scope=snapscheduler-arm64
+          cache-to: type=gha,mode=max,scope=snapscheduler-arm64
           load: true
           push: false
           tags: snapscheduler:pr-arm64-${{ github.sha }}
@@ -122,6 +126,8 @@ jobs:
         with:
           context: images/snapscheduler
           platforms: linux/amd64
+          cache-from: type=gha,scope=snapscheduler-amd64
+          cache-to: type=gha,mode=max,scope=snapscheduler-amd64
           load: true
           push: false
           tags: snapscheduler:amd64-${{ github.sha }}
@@ -135,6 +141,8 @@ jobs:
         with:
           context: images/snapscheduler
           platforms: linux/arm64
+          cache-from: type=gha,scope=snapscheduler-arm64
+          cache-to: type=gha,mode=max,scope=snapscheduler-arm64
           load: true
           push: false
           tags: snapscheduler:arm64-${{ github.sha }}

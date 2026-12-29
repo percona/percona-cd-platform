@@ -15,10 +15,16 @@
 FROM ghcr.io/astral-sh/uv:python3.13-bookworm-slim@sha256:531f855bda2c73cd6ef67d56b733b357cea384185b3022bd09f05e002cd144ca
 
 WORKDIR /app
+ENV UV_LINK_MODE=copy
+COPY pyproject.toml uv.lock ./
+# Hash-checked install of exactly what uv.lock pins.
+RUN --mount=type=cache,target=/root/.cache/uv \
+    uv export --frozen --no-emit-project --quiet --output-file /tmp/requirements.txt \
+    && uv pip install --system --require-hashes --requirements /tmp/requirements.txt \
+    && rm /tmp/requirements.txt
 COPY reconcile.py ./
 # Legal: license + attribution files, carried into the distributed image.
 COPY LICENSE NOTICE README.md /licenses/
-RUN uv pip install --system --no-cache 'boto3==1.36.*' 'kubernetes==31.*'
 
 USER 65532:65532
 ENTRYPOINT ["python", "/app/reconcile.py"]
