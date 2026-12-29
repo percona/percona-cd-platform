@@ -114,6 +114,37 @@ def test_dry_run_unset_defaults_safe(ec2_cleanup, monkeypatch):
         assert _state(REGION, iid) == "running"
 
 
+@pytest.mark.parametrize("value", ["", "yes", "0", "fasle", "no"])
+def test_unexpected_dry_run_value_keeps_the_dry_run(ec2_cleanup, monkeypatch, value):
+    monkeypatch.setenv("DRY_RUN", value)
+    monkeypatch.setenv("REGIONS", REGION)
+    with mock_aws():
+        iid = _mk_instance(REGION)
+        with freeze_time(FUTURE):
+            result = ec2_cleanup.lambda_handler({}, None)
+        assert result["dry_run"] is True
+        assert _state(REGION, iid) == "running"
+
+
+@pytest.mark.parametrize("value", ["false", "False", " false "])
+def test_explicit_false_arms_the_reaper(ec2_cleanup, monkeypatch, value):
+    monkeypatch.setenv("DRY_RUN", value)
+    assert ec2_cleanup._dry_run() is False
+
+
+@pytest.mark.parametrize("value", ["abc", "", "0", "-1", "nan", "inf"])
+def test_invalid_molecule_max_age_falls_back_to_default(ec2_cleanup, monkeypatch, value):
+    """A bad value must neither crash the run nor put every molecule host past
+    its bound."""
+    monkeypatch.setenv("MOLECULE_MAX_AGE_HOURS", value)
+    assert ec2_cleanup._molecule_max_age_seconds() == 7 * 3600
+
+
+def test_fractional_molecule_max_age(ec2_cleanup, monkeypatch):
+    monkeypatch.setenv("MOLECULE_MAX_AGE_HOURS", "1.5")
+    assert ec2_cleanup._molecule_max_age_seconds() == 5400
+
+
 # ---- unit-level billing-tag + EKS branch logic ----
 
 def test_has_valid_billing_tag_variants(ec2_cleanup):
@@ -124,6 +155,15 @@ def test_has_valid_billing_tag_variants(ec2_cleanup):
     assert f({"iit-billing-tag": ""}) is False              # empty
     assert f({"iit-billing-tag": str(now + 3600)}) is True  # future epoch
     assert f({"iit-billing-tag": str(now - 3600)}) is False  # expired epoch
+    assert f({"iit-billing-tag": f"{now + 3600}.5"}) is True  # future epoch, decimal typo
+    assert f({"iit-billing-tag": f"{now - 3600}.0"}) is False  # expired epoch, decimal typo
+
+
+@pytest.mark.parametrize("value", ["8.4", "9.7.1", "10.11", "nan", "inf", "1e10", "123456789.5"])
+def test_decimal_that_is_no_epoch_stays_a_category(ec2_cleanup, value):
+    """A version number in the billing tag must not read as an epoch in 1970,
+    that would expire it and terminate the instance."""
+    assert ec2_cleanup.has_valid_billing_tag({"iit-billing-tag": value}) is True
 
 
 def test_should_terminate_logic(ec2_cleanup):
@@ -354,10 +394,12 @@ def test_cfn_probe_missing_stack_is_unprotected(ec2_cleanup, monkeypatch):
 def test_cleanup_failed_stack_remediates_resources(ec2_cleanup, monkeypatch):
     """DELETE_FAILED stack events drive exactly three remediations: revoke the
     SG's leftover ingress, disassociate the route-table association, delete the
-    route. Stubbed clients record the calls (moto cannot produce DELETE_FAILED)."""
-    events = {"StackEvents": [
+    route. The events span two pages, as they do on a long-lived stack. Stubbed clients record the calls (moto cannot produce DELETE_FAILED)."""
+    first_page = {"StackEvents": [
         {"ResourceStatus": "DELETE_FAILED", "LogicalResourceId": "Ingress",
          "ResourceType": "AWS::EC2::SecurityGroupIngress", "PhysicalResourceId": "sg-0abc|tcp|443"},
+    ]}
+    second_page = {"StackEvents": [
         {"ResourceStatus": "DELETE_FAILED", "LogicalResourceId": "RtAssoc",
          "ResourceType": "AWS::EC2::SubnetRouteTableAssociation", "PhysicalResourceId": "rtbassoc-0def"},
         {"ResourceStatus": "DELETE_FAILED", "LogicalResourceId": "Route",
@@ -368,8 +410,9 @@ def test_cleanup_failed_stack_remediates_resources(ec2_cleanup, monkeypatch):
     calls = []
 
     class FakeCfn:
-        def describe_stack_events(self, StackName):
-            return events
+        def get_paginator(self, operation):
+            assert operation == "describe_stack_events"
+            return SimpleNamespace(paginate=lambda StackName: iter([first_page, second_page]))
 
     class FakeEc2:
         def describe_security_groups(self, GroupIds):
@@ -539,6 +582,32 @@ def test_untagged_spot_instance_cancels_request_then_terminates(ec2_cleanup, mon
         assert result["spot_request_errors"] == 0
 
 
+def test_tag_added_since_scan_protects_instance_and_its_request(ec2_cleanup, monkeypatch):
+    """The billing tag lands between the region scan and the terminate call. The
+    instance must survive and its persistent spot request must stay."""
+    monkeypatch.setenv("DRY_RUN", "false")
+    monkeypatch.setenv("REGIONS", REGION)
+    with mock_aws():
+        iid = _mk_instance(REGION)
+        real_client = boto3.client
+
+        class TaggingFake(_FakeSpotEc2):
+            def describe_spot_instance_requests(self, SpotInstanceRequestIds):
+                real_client("ec2", region_name=REGION).create_tags(
+                    Resources=[iid], Tags=[{"Key": "iit-billing-tag", "Value": "jenkins"}])
+                return super().describe_spot_instance_requests(SpotInstanceRequestIds)
+
+        fake = TaggingFake("persistent")
+        _patch_spot_client(ec2_cleanup, monkeypatch, fake)
+        monkeypatch.setattr(ec2_cleanup, "spot_request_id", lambda instance: "sir-race")
+        with freeze_time(FUTURE):
+            result = ec2_cleanup.lambda_handler({}, None)
+        assert iid not in [t["InstanceId"] for t in result["terminated"]]
+        assert {"id": iid, "reason": "billing tag added since scan"} in result["skipped"]
+        assert fake.cancelled == []
+        assert _state(REGION, iid) == "running"
+
+
 def test_failed_cancel_still_terminates_and_is_counted(ec2_cleanup, monkeypatch):
     """A denied cancel must not leave the untagged instance running, and must
     be visible: the row carries the error and the result counts it."""
@@ -589,6 +658,9 @@ def test_failed_cancel_is_counted_even_when_terminate_fails(ec2_cleanup, monkeyp
         key_name = "k"
         placement = {"AvailabilityZone": f"{REGION}a"}
         spot_instance_request_id = "sir-doomed"
+
+        def reload(self):
+            pass
 
         def terminate(self):
             raise _client_error("UnauthorizedOperation", "terminate denied")

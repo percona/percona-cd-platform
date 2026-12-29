@@ -90,7 +90,7 @@ locals {
   }
 
   ec2_cleanup = {
-    schedule = "rate(5 minutes)"
+    schedule = "rate(15 minutes)"
     timeout  = 120
     # Re-armed 2026-09-24 once the reaper read a spot worker's billing tag from
     # its spot request (disarmed 2026-09-23 while it reaped those workers).

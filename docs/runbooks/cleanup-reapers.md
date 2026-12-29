@@ -23,7 +23,7 @@ A manual snapshot is deleted only when it carries a `delete-after` tag. See
 | Reaper | Function | Schedule | Sweeps | Targets |
 |--------|----------|----------|--------|---------|
 | Volume | `percona-ci-platform-volume-cleanup` | `rate(1 day)` | A fixed 8-region list in code | `available` (unattached) EBS volumes missing the cleanup opt-outs |
-| EC2 | `percona-ci-platform-ec2-cleanup` | `rate(5 minutes)` | All regions via `describe_regions()` | Untagged EC2 instances; orphan `eksctl-<cluster>-cluster` stacks |
+| EC2 | `percona-ci-platform-ec2-cleanup` | `rate(15 minutes)` | All regions via `describe_regions()` | Untagged EC2 instances; orphan `eksctl-<cluster>-cluster` stacks |
 | Snapshot | `percona-ci-platform-snapshot-cleanup` | `rate(1 day)` | `us-east-1` (the cluster region) | `managed-by=ebs-csi-driver` EBS snapshots outside the newest 14 per volume and older than 14 days |
 | Snapshot expiry | `percona-ci-platform-snapshot-expiry-cleanup` | `rate(1 day)` | A fixed 8-region list in code | EBS snapshots whose `delete-after=YYYY-MM-DD` tag names a past date |
 
@@ -92,7 +92,7 @@ just lambda-logs snapshot-cleanup   # wraps: aws logs tail /aws/lambda/percona-c
 just lambda-logs snapshot-expiry-cleanup
 ```
 
-The EC2 reaper runs every 5 minutes, so a window appears quickly. The volume,
+The EC2 reaper runs every 15 minutes, so a window appears quickly. The volume,
 snapshot and snapshot expiry reapers run once a day. Invoke them by hand to
 see a cycle now.
 

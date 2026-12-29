@@ -292,3 +292,19 @@ def test_failed_delete_does_not_abort_sweep(snapshot_cleanup, monkeypatch):
         result = snapshot_cleanup.lambda_handler({}, None)
     assert "snap-ok" in _deleted_ids(result)
     assert _skipped(result)["snap-fails"] == "error:InvalidSnapshot.InUse"
+
+
+@pytest.mark.parametrize("value", ["", "yes", "0", "fasle", "no"])
+def test_unexpected_dry_run_value_keeps_the_dry_run(snapshot_cleanup, monkeypatch, value):
+    monkeypatch.setenv("DRY_RUN", value)
+    monkeypatch.setenv("REGIONS", "us-east-1")
+    with mock_aws():
+        assert snapshot_cleanup.lambda_handler({}, None)["dry_run"] is True
+
+
+@pytest.mark.parametrize("value", ["false", "False", " false "])
+def test_explicit_false_arms_the_reaper(snapshot_cleanup, monkeypatch, value):
+    monkeypatch.setenv("DRY_RUN", value)
+    monkeypatch.setenv("REGIONS", "us-east-1")
+    with mock_aws():
+        assert snapshot_cleanup.lambda_handler({}, None)["dry_run"] is False
