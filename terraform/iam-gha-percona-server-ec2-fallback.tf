@@ -167,7 +167,9 @@ data "aws_iam_policy_document" "gha_percona_server_ec2_fallback_perms" {
   }
 
   # CreateTags. Required at RunInstances time when --tag-specifications is
-  # passed. Conditions use aws:RequestTag (NOT aws:ResourceTag) because
+  # passed. `ec2:CreateAction` limits it to that launch call, so the role
+  # cannot add its tags to an instance that already exists.
+  # Conditions use aws:RequestTag (NOT aws:ResourceTag) because
   # the instance being tagged does not yet have any tags at create time;
   # the tags are part of THIS request. Using aws:ResourceTag here would
   # always evaluate to no-match and IAM would deny every launch (verified
@@ -184,6 +186,12 @@ data "aws_iam_policy_document" "gha_percona_server_ec2_fallback_perms" {
       test     = "StringEquals"
       variable = "aws:RequestedRegion"
       values   = ["eu-central-1"]
+    }
+
+    condition {
+      test     = "StringEquals"
+      variable = "ec2:CreateAction"
+      values   = ["RunInstances"]
     }
 
     condition {
