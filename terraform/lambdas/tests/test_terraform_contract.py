@@ -115,8 +115,9 @@ def test_dry_run_locked_to_committed_state() -> None:
     volume dry run surfaced 12 orphans incl a 16 TB volume; EC2 ran clean
     cycles). The EC2 reaper was disarmed on 2026-09-23 while it reaped Jenkins
     spot workers whose billing tag lives only on the spot request, and re-armed
-    on 2026-09-24 once it read that tag. The snapshot reaper and the snapshot
-    expiry reaper each ship dry-run until their own bake-in review.
+    on 2026-09-24 once it read that tag. The snapshot expiry reaper is armed
+    since its dry run listed the overdue snapshots and nothing else. The
+    snapshot reaper ships dry-run until its own bake-in review.
     This lock works in both directions: flipping a reaper's dry_run, either
     way, must update this expectation in the same PR, so the safety knob can
     never move silently."""
@@ -124,7 +125,7 @@ def test_dry_run_locked_to_committed_state() -> None:
         "volume_cleanup": "false",
         "ec2_cleanup": "false",
         "snapshot_cleanup": "true",
-        "snapshot_expiry_cleanup": "true",
+        "snapshot_expiry_cleanup": "false",
     }
     locals_tf = _tf("locals.tf")
     for block, want in expected.items():

@@ -8,8 +8,8 @@ pauses or rolls them back.
 
 Every reaper ships `DRY_RUN="true"`: it logs every WOULD-delete decision but
 deletes nothing until deliberately armed. Arming is a reviewed code change,
-never a one-off CLI flag. Current state: volume and EC2 are armed, the
-snapshot reaper and the snapshot expiry reaper are still dry-run.
+never a one-off CLI flag. Current state: volume, EC2 and snapshot expiry are
+armed, the snapshot reaper is still dry-run.
 
 The snapshot reaper covers ONLY the ebs-csi (snapscheduler) snapshot class.
 Orphaned EBS snapshots left by CloudFormation `DeletionPolicy: Snapshot` are
