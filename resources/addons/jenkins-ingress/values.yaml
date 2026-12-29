@@ -147,3 +147,8 @@ ingress:
     enabled: true
     bucket: percona-ci-platform-alb-logs
     prefix: jenkins-masters
+  # Name of the AWS WAF web ACL that ALBC attaches to the ALB
+  # (terraform/waf-jenkins-masters.tf, ADR 0052). Rendered identically on
+  # every Ingress in this chart. Empty leaves the WAF setting of the ALB
+  # as it is.
+  wafv2AclName: percona-ci-platform-jenkins-masters
