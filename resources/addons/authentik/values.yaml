@@ -70,12 +70,11 @@ authentik:
       - name: TMPDIR
         value: /tmp/
 
-    # App 2026.5.10 is the newest 2026.5.x release. The newest 2026.5.x chart
-    # is 2026.5.6, so the image tag overrides the chart appVersion default.
+    # The offboarding CronJob reads this tag too, so it stays explicit.
     # Upgrade one release line at a time. Authentik does not support a
     # downgrade, so the rollback is a restore of the Postgres volume.
     image:
-      tag: "2026.5.10"
+      tag: "2026.8.7"
 
     # Stateful — Authentik's session store + bootstrap admin live in
     # the bundled Postgres. Karpenter consolidation MUST NOT preempt;
@@ -202,6 +201,11 @@ authentik:
   # secretKeys.userPasswordKey.
   postgresql:
     enabled: true
+    # The chart default is a trixie image. Its newer glibc sorts text in a
+    # different order than the indexes on this volume, which were built on
+    # bookworm. Reindex the database before a change of the Debian release.
+    image:
+      tag: "17.11-bookworm"
     auth:
       username: authentik
       database: authentik
