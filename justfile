@@ -776,7 +776,6 @@ argocd-password:
 # (never committed); EKS nodes pull from this ECR via the node role.
 # Build context is images/<name>; the ECR repo (percona-cd/<name>) is managed
 # in terraform/ecr.tf. Usage:
-#   just build-image mtr-ingest 0.1.0
 #   just build-image jenkins-endpoint-reconciler 0.1.0
 build-image name tag="0.1.0": _require-aws-profile
     #!/usr/bin/env bash

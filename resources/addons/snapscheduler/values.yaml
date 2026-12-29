@@ -1,7 +1,7 @@
 # backube snapscheduler operator. Values scoped under the dependency name
 # (see Chart.yaml). 1 replica, CRD management on (ships the SnapshotSchedule
 # CRD). Lightweight controller; runs on the default (general) Karpenter
-# NodePool, same as cloudnative-pg.
+# NodePool.
 #
 # Image: upstream ships amd64-only, so we run a multi-arch build (images/
 # snapscheduler) pushed to ECR. The repository (with the account id) is set by

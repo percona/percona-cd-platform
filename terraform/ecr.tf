@@ -1,17 +1,7 @@
 # Owner: platform
 # ECR repositories for platform-owned container images, namespaced under
-# percona-cd/. The mtr-ingest image (images/mtr-ingest) is built and pushed
-# here and run by the mtr-ingest CronJob (resources/addons/mtr).
+# percona-cd/.
 # EKS nodes pull via the node role; no imagePullSecret needed.
-
-resource "aws_ecr_repository" "mtr_ingest" {
-  name                 = "percona-cd/mtr-ingest"
-  image_tag_mutability = "IMMUTABLE"
-
-  image_scanning_configuration {
-    scan_on_push = true
-  }
-}
 
 # jenkins-endpoint-reconciler image (images/jenkins-endpoint-reconciler): the
 # CronJob that reconciles EC2 Jenkins master IPs into EndpointSlices for the
@@ -43,11 +33,6 @@ resource "aws_ecr_repository" "jenkins_mcp" {
 # untagged. ECR will not expire an image referenced by a manifest list until the
 # list itself is expired (ECR docs, "How lifecycle policies work"), so
 # untagged-only reaps build orphans without ever breaking a deployed image.
-resource "aws_ecr_lifecycle_policy" "mtr_ingest" {
-  repository = aws_ecr_repository.mtr_ingest.name
-  policy     = local.ecr_expire_untagged_after_14d
-}
-
 resource "aws_ecr_lifecycle_policy" "jenkins_endpoint_reconciler" {
   repository = aws_ecr_repository.jenkins_endpoint_reconciler.name
   policy     = local.ecr_expire_untagged_after_14d

@@ -41,17 +41,16 @@ Five top-level spaces, each mapping to one prospective permission tier:
 | Space         | Dashboards | Audience (future ACL)                          |
 |---------------|-----------:|------------------------------------------------|
 | Jenkins       | 3          | Broad: CI health for all Percona viewers        |
-| MTR           | 2          | Broad: QA and product developers                |
 | Kubernetes    | 14         | Platform tier (kubernetes-mixin set)            |
 | Observability | 22         | Platform tier (Mimir mixin, Loki, future Tempo) |
 | Platform      | 2          | Platform tier (AWS LB, Karpenter; future cost)  |
 
-`General` stays empty. Two ACL tiers when groups land: Jenkins and MTR remain
+`General` stays empty. Two ACL tiers when groups land: Jenkins remains
 org-wide Viewer; Kubernetes, Observability, and Platform get restricted to the
 platform group.
 
 Dashboard titles follow `Domain / Thing` (`Jenkins / Uptime`,
-`MTR / Test History`, `AWS / Load Balancers`), matching the upstream mixin
+`AWS / Load Balancers`), matching the upstream mixin
 convention (`Mimir / ...`, `Kubernetes / ...`). Titles say what the dashboard
 shows, not which component emits the metrics (`Jenkins / Hetzner Workers`,
 formerly "Hetzner Cloud Plugin"). UIDs never change on rename or move, so
