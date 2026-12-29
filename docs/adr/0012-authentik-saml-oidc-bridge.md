@@ -150,13 +150,10 @@ trip is confirmed, the form is disabled. Recovery moves to in-pod
 - **SP record management is centralized.** One SP record at Duo, one
   cert pair, one ACS URL. SP cert rotation = one HD JSM Change Request,
   not N.
-- **Group sync gap on existing users.** The `default-source-authentication`
-  flow has no User Write stage, so re-login does not re-sync group
-  memberships for users who already exist in Authentik. Workaround:
-  delete the Authentik user via API; their next login goes through
-  `default-source-enrollment` which does run user_write +
-  GroupUpdateStage. Long-term: define a custom auth flow with user_write,
-  or rely on Duo group churn being slow enough to handle manually.
+- **Group sync on every login.** An SSO login replaces the directory groups
+  of the user with the ones in the assertion, so a removal takes effect at
+  the next login. Who may do what is in
+  [ADR 0054](0054-one-authorization-model-for-the-platform-services.md).
 - **Single point of auth failure.** Authentik down = no new logins for
   any consumer. Mitigation: each consumer keeps an in-pod local-admin
   recovery path (Grafana `grafana-cli admin reset-admin-password`,

@@ -318,6 +318,11 @@ grafana:
           secureJsonData:
             password: $MTR_PG_READER_PASSWORD
 
+  # A Role in the grafana namespace instead of a ClusterRole. The chart's
+  # ClusterRole lets Grafana read every Secret in the cluster.
+  rbac:
+    namespaced: true
+
   # Default dashboard providers (sidecar discovers ConfigMaps with the
   # grafana_dashboard label and auto-imports). The kubernetes-mixin
   # dashboards under `dashboards/kubernetes-mixin/` ship via this path,
@@ -327,9 +332,10 @@ grafana:
   sidecar:
     dashboards:
       enabled: true
+      # ConfigMaps of the grafana namespace only, see rbac.namespaced.
+      resource: configmap
       label: grafana_dashboard
       labelValue: "1"
-      searchNamespace: ALL
       # Honour the per-ConfigMap `grafana_folder` annotation so each
       # sidecar-provisioned dashboard lands in the right folder. Without
       # this, the chart's kiwigrid sidecar drops everything into the
