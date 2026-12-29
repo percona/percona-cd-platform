@@ -1,7 +1,7 @@
 # 0019 — Shared-ALB SSL termination for Jenkins masters
 
 **Status:** Accepted (2026-05-18)
-**Related:** [ADR 0003](0003-acm-vs-cert-manager-for-alb.md) (ACM strategy this builds on), [ADR 0013](0013-push-from-masters-with-nginx-bearer.md) (push-model pattern reused for the proxy nginx), [ADR 0002](0002-public-path-vs-privatelink.md) (advances its public-path / PrivateLink-reserved posture and resolves the CIDR-collision constraint via per-master peering)
+**Related:** [ADR 0003](0003-acm-vs-cert-manager-for-alb.md) (ACM strategy this builds on), [ADR 0013](0013-push-from-masters-with-nginx-bearer.md) (push-model pattern reused for the proxy nginx), [ADR 0002](0002-public-path-vs-privatelink.md) (advances its public-path / PrivateLink-reserved posture and resolves the CIDR-collision constraint via per-master peering), [ADR 0052](0052-waf-on-the-jenkins-masters-load-balancer.md) (the web ACL in front of this load balancer)
 **Amendment (2026-05-18, ps3 cutover):** path between the proxy pod and the master is cross-region VPC peering, not a public NAT hairpin. See "Decision" Mode B and "Consequences" sections, both updated below; the peering blocks in `terraform/master-<host>.tf` and the per-host CIDR notes capture the operational shape.
 **Amendment (2026-06-11, operator access):** the "EC2 Instance Connect Endpoint is preferred" note in the Decision was never built. Operator access is EC2 Instance Connect over the existing SSM tunnel, with no EICE resource. See [ADR 0032](0032-ec2-instance-connect-over-ssm-for-operator-ssh.md), which supersedes that line.
 

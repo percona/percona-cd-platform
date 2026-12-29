@@ -13,17 +13,13 @@
 #   - {{ ingress.hosts.tempo }} -> :4318 (HTTP)       -> Tempo distributor
 #     (OTLP gRPC :4317 stays cluster-internal, no Ingress, no auth)
 #
-# Auth model (ADR 0013, two independent layers):
-#   Layer 1: NGINX bearer-token sidecar inside the Pod. nginx listens on
-#            ports 9009/3100/4318, enforces `Authorization: Bearer <token>`,
-#            strips the header, and proxy_passes to Alloy on loopback at
-#            127.0.0.1:19009/13100/14318. Token sourced from AWS Secrets
-#            Manager via ExternalSecret (templates/external-secret-bearer.yaml)
-#            and exposed as the BEARER_TOKEN env var to the nginx container.
-#   Layer 2: ALB inbound-CIDRs allowlist set via valuesObject
-#            ingress.inboundCidrs in argocd-bootstrap/applicationsets/addons.yaml
-#            (operator populates with the 9 EC2 master EIPs + 3 cluster
-#            NAT-GW EIPs).
+# Auth model (ADR 0013, amended by ADR 0053): the bearer token is the only gate.
+#   NGINX bearer-token sidecar inside the Pod. nginx listens on
+#   ports 9009/3100/4318, enforces `Authorization: Bearer <token>`,
+#   strips the header, and proxy_passes to Alloy on loopback at
+#   127.0.0.1:19009/13100/14318. Token sourced from AWS Secrets
+#   Manager via ExternalSecret (templates/external-secret-bearer.yaml)
+#   and exposed as the BEARER_TOKEN env var to the nginx container.
 
 # Local-scope keys consumed by templates/ingress.yaml.
 ingress:
@@ -31,11 +27,10 @@ ingress:
     mimir: ""
     loki: ""
     tempo: ""
-  # Operator-supplied list of CIDRs allowed to reach the ALB receivers.
-  # Empty list = annotation not rendered = ALB stays open (defence in
-  # depth still active via Layer 1 bearer auth, but Layer 2 disabled).
-  # Populated via the addons ApplicationSet valuesObject from
-  # cluster-secret annotations sourced in terraform/variables.tf.
+  # Keep this list empty (ADR 0053). The annotation it renders applies to
+  # the whole port 443 of the jenkins-cd group, so any entry here also cuts
+  # off Grafana, ArgoCD, Authentik, Headlamp and the Jenkins MCP gateway
+  # for every other address.
   inboundCidrs: []
 
 alloy:
