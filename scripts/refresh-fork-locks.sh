@@ -48,6 +48,9 @@ changed=0
 count=$(jq '.plugins | length' "$LOCK")
 [ "$count" -gt 0 ] || { echo "lock has zero plugins" >&2; exit 1; }
 
+tmp=""
+trap 'rm -f "$tmp"' EXIT
+
 for i in $(seq 0 $((count - 1))); do
   id=$(jq -r ".plugins[$i].id" "$LOCK")
   cur=$(jq -r ".plugins[$i].version" "$LOCK")
@@ -93,7 +96,6 @@ for i in $(seq 0 $((count - 1))); do
   [ -n "$asset_url" ] || { echo "FAIL: $id $tag missing asset $fname" >&2; exit 1; }
 
   tmp=$(mktemp)
-  trap 'rm -f "$tmp"' RETURN 2>/dev/null || true
   curl -fsSL --retry 3 --retry-delay 2 -o "$tmp" "$asset_url"
 
   unzip -tqq "$tmp" >/dev/null || { echo "FAIL: $id $latest corrupt HPI (unzip -t failed)" >&2; rm -f "$tmp"; exit 1; }

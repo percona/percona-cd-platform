@@ -84,6 +84,8 @@ def api(base: str, path: str, **params) -> dict:
             return json.load(e)
         except Exception:
             return {"status": "error", "error": f"HTTP {e.code}"}
+    except OSError as e:  # refused, reset, timed out, DNS
+        sys.exit(f"Mimir unreachable at {base}: {e}")
 
 
 def rule_exprs() -> tuple[str, list[tuple[str, str]]]:
@@ -108,8 +110,9 @@ def rule_exprs() -> tuple[str, list[tuple[str, str]]]:
         src, text = "helm", rendered.stdout
     doc = next(d for d in yaml.safe_load_all(text)
                if d and d.get("kind") == "PrometheusRule")
+    # Recording rules only: an alert expression with no result is the healthy state.
     return src, [(r["record"], r["expr"].strip())
-                 for g in doc["spec"]["groups"] for r in g["rules"]]
+                 for g in doc["spec"]["groups"] for r in g["rules"] if "record" in r]
 
 
 def dashboard_queries() -> list[tuple[str, str]]:

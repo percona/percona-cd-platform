@@ -127,19 +127,31 @@ def cmd_apply(host):
         j += 1
     new = [(" " * content_indent + cl).rstrip() if cl.strip() else "" for cl in cfg.split("\n")]
     out = lines[:ki + 1] + new + lines[j:]
-    open(V, "w").write("\n".join(out))
+    # Write beside the file and rename, so an interrupted run never leaves it truncated.
+    tmp = f"{V}.tmp"
+    with open(tmp, "w") as f:
+        f.write("\n".join(out))
+    os.replace(tmp, V)
     print(f"applied generated {key} into {os.path.relpath(V, REPO)} "
           f"(replaced lines {ki+2}..{j}, {len(new)} new content lines)")
     cmd_check(host)
 
+def anchors(text):
+    """YAML anchors and aliases in text. Read from parse events, so shell inside a
+    block scalar is never mistaken for one."""
+    return [e.anchor for e in yaml.parse(detpl(text), Loader=yaml.SafeLoader) if getattr(e, "anchor", None)]
+
 def cmd_check(host):
-    rendered = render_configscript(host)
-    aliases = re.findall(r"(?:^|\s)[&*]id\d+\b", rendered)
-    if aliases:
-        print(f"DRIFT [{host}]: configScript emits {len(aliases)} YAML anchors/aliases; "
-              f"JCasC (SnakeYAML) caps aliases at 50 and the reload fails. The dumper must ignore_aliases."); sys.exit(1)
+    rendered, committed = render_configscript(host), committed_configscript(host)
+    # The semantic diff below resolves aliases, so it cannot see them in the committed copy.
+    for name, text in (("generated", rendered), ("committed", committed)):
+        found = anchors(text)
+        if found:
+            print(f"DRIFT [{host}]: the {name} configScript has {len(found)} YAML anchors/aliases; "
+                  f"JCasC (SnakeYAML) caps aliases at 50 and the reload fails. Run `render-clouds.py apply {host}`, "
+                  f"and keep ignore_aliases on the dumper."); sys.exit(1)
     gen = yaml.safe_load(detpl(rendered))["jenkins"]["clouds"]
-    com = yaml.safe_load(detpl(committed_configscript(host)))["jenkins"]["clouds"]
+    com = yaml.safe_load(detpl(committed))["jenkins"]["clouds"]
     shape = lambda cl: [(list(c)[0], (list(c.values())[0].get("name") or list(c.values())[0].get("fleet")),
                          len(list(c.values())[0].get("templates") or list(c.values())[0].get("serverTemplates") or []))
                         for c in cl]
