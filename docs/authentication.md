@@ -170,7 +170,7 @@ Roughly four steps:
 | Authentik admin locked out (akadmin password lost) | TF: `tofu taint random_password.authentik_bootstrap_password && tofu apply`, force ESO sync, restart authentik-server. Bootstrap migration sets the new password on next boot. |
 | Authentik admin API token lost | Same shape with `random_password.authentik_bootstrap_token`. |
 | IdP-side SP record drift (cert rotation, ACS URL change) | Coordinate with IT-Ops (`@zan` on Slack). SP entityID + ACS URL stay as defined in `templates/blueprint-grafana.yaml` and `docs/runbooks/authentik-bootstrap.md`. |
-| Group memberships not refreshing for an existing Authentik user | The `default-source-authentication` flow has no User Write stage, so re-login doesn't re-sync groups. Workaround: delete the Authentik user via API; their next login goes through the `default-source-enrollment` flow which does run user_write + GroupUpdateStage. Long-term: define a custom auth flow with user_write, or rely on IdP group churn being slow enough to handle manually. |
+| Group memberships not refreshing for an existing Authentik user | Every SSO login replaces the directory groups of the user with the ones in the assertion. Ask the user to sign out and in again. If the group is still missing, check the group in JumpCloud and the mapping in `templates/blueprint-grafana.yaml`. |
 
 ## Constraints
 
