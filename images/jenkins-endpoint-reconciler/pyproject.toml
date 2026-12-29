@@ -1,0 +1,12 @@
+[project]
+name = "jenkins-endpoint-reconciler"
+version = "0.1.0"
+description = "Keeps the EndpointSlice of each EC2 Jenkins master on its current IP"
+requires-python = ">=3.13"
+dependencies = [
+    "boto3==1.36.*",
+    "kubernetes==31.*",
+]
+
+[tool.uv]
+package = false

@@ -17,12 +17,19 @@ pg = [
     "psycopg[binary]>=3.1",
 ]
 
+# Locked with the rest, so the image build checks the build backend by hash too.
+[dependency-groups]
+build = ["hatchling"]
+
 [project.scripts]
 mtr-backfill = "mtr_history.backfill:cli"
 
 [build-system]
 requires = ["hatchling"]
 build-backend = "hatchling.build"
+
+[tool.uv]
+default-groups = []
 
 [tool.hatch.build.targets.wheel]
 packages = ["mtr_history"]

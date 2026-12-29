@@ -69,6 +69,8 @@ jobs:
         with:
           context: images/jenkins-mcp
           platforms: linux/amd64
+          cache-from: type=gha,scope=jenkins-mcp-amd64
+          cache-to: type=gha,mode=max,scope=jenkins-mcp-amd64
           load: true
           push: false
           tags: jenkins-mcp:pr-amd64-${{ github.sha }}
@@ -79,6 +81,8 @@ jobs:
         with:
           context: images/jenkins-mcp
           platforms: linux/arm64
+          cache-from: type=gha,scope=jenkins-mcp-arm64
+          cache-to: type=gha,mode=max,scope=jenkins-mcp-arm64
           load: true
           push: false
           tags: jenkins-mcp:pr-arm64-${{ github.sha }}
@@ -126,6 +130,8 @@ jobs:
         with:
           context: images/jenkins-mcp
           platforms: linux/amd64
+          cache-from: type=gha,scope=jenkins-mcp-amd64
+          cache-to: type=gha,mode=max,scope=jenkins-mcp-amd64
           load: true
           push: false
           tags: jenkins-mcp:amd64-${{ github.sha }}
@@ -136,6 +142,8 @@ jobs:
         with:
           context: images/jenkins-mcp
           platforms: linux/arm64
+          cache-from: type=gha,scope=jenkins-mcp-arm64
+          cache-to: type=gha,mode=max,scope=jenkins-mcp-arm64
           load: true
           push: false
           tags: jenkins-mcp:arm64-${{ github.sha }}

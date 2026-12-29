@@ -14,14 +14,23 @@
 FROM ghcr.io/astral-sh/uv:python3.13-bookworm-slim@sha256:531f855bda2c73cd6ef67d56b733b357cea384185b3022bd09f05e002cd144ca
 
 WORKDIR /app
-COPY pyproject.toml ./
+ENV UV_LINK_MODE=copy
+COPY pyproject.toml uv.lock ./
+# Hash-checked install of exactly what uv.lock pins, before the source so a code
+# change keeps this layer.
+RUN --mount=type=cache,target=/root/.cache/uv \
+    uv export --frozen --extra pg --no-emit-project --quiet --output-file /tmp/requirements.txt \
+    && uv export --frozen --only-group build --quiet --output-file /tmp/build.txt \
+    && uv pip install --system --require-hashes --requirements /tmp/requirements.txt
 COPY mtr_history ./mtr_history
 # Legal: license + attribution files, carried into the distributed image.
 COPY LICENSE NOTICE README.md /licenses/
 
-# Install the package + the Postgres extra into the system environment; the
-# `mtr-backfill` console script lands on PATH. uv is the project standard.
-RUN uv pip install --system --no-cache '.[pg]'
+# Install the package itself into the system environment; the `mtr-backfill`
+# console script lands on PATH. uv is the project standard.
+RUN --mount=type=cache,target=/root/.cache/uv \
+    uv pip install --system --no-deps --build-constraints /tmp/build.txt . \
+    && rm /tmp/requirements.txt /tmp/build.txt
 
 # Run unprivileged; matches the CronJob securityContext (runAsUser 65532).
 USER 65532:65532

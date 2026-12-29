@@ -49,10 +49,7 @@ jobs:
           enable-cache: true
       - name: pytest
         working-directory: images/mtr-ingest
-        run: |
-          uv venv
-          uv pip install '.[pg]' pytest pytest-cov
-          uv run pytest mtr_history/tests -q
+        run: uv run --frozen --extra pg --extra dev pytest mtr_history/tests -q
 
   # ---- PR validation: build + smoke each arch, NO AWS token, NO push ----
   validate:

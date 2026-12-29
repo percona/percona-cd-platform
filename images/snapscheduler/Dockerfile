@@ -19,14 +19,16 @@ ARG TARGETARCH
 ARG SNAPSCHEDULER_VERSION
 ARG SNAPSCHEDULER_COMMIT
 WORKDIR /workspace
-RUN git clone --depth 1 --branch "v${SNAPSCHEDULER_VERSION}" \
+RUN --mount=type=cache,target=/go/pkg/mod \
+    --mount=type=cache,target=/root/.cache/go-build \
+    git clone --depth 1 --branch "v${SNAPSCHEDULER_VERSION}" \
       https://github.com/backube/snapscheduler.git . \
     && got="$(git rev-parse HEAD)" \
     && [ "${got}" = "${SNAPSCHEDULER_COMMIT}" ] \
        || { echo "tag v${SNAPSCHEDULER_VERSION} resolved to ${got}, expected ${SNAPSCHEDULER_COMMIT} (tag moved?)" >&2; exit 1; } \
     && go mod download \
     && CGO_ENABLED=0 GOOS="${TARGETOS:-linux}" GOARCH="${TARGETARCH}" \
-       go build -a -o /manager \
+       go build -o /manager \
        -ldflags "-X=main.snapschedulerVersion=v${SNAPSCHEDULER_VERSION}" cmd/main.go
 
 FROM gcr.io/distroless/static:nonroot@sha256:963fa6c544fe5ce420f1f54fb88b6fb01479f054c8056d0f74cc2c6000df5240

@@ -28,7 +28,7 @@ Debian "bookworm" base system (https://www.debian.org)
   image for the per-package terms.
 
 ----------------------------------------------------------------------
-Python dependencies (installed via `uv pip install '.[pg]'`)
+Python dependencies (pinned in uv.lock, installed at build time)
 ----------------------------------------------------------------------
 
 click (https://github.com/pallets/click)

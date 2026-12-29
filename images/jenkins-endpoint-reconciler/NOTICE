@@ -34,7 +34,7 @@ Base image: ghcr.io/astral-sh/uv:python3.13-bookworm-slim
 
 ----------------------------------------------------------------------
 
-Python dependencies (installed at build time via uv pip install):
+Python dependencies (pinned in uv.lock, installed at build time):
 
   boto3, botocore, s3transfer (https://github.com/boto/boto3)
     Copyright Amazon.com, Inc. or its affiliates.
