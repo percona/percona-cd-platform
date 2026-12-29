@@ -42,7 +42,7 @@ module "ps80" {
   worker_ci_insights_read = true
 
   purchasing_option = "on-demand"
-  # 4 vCPU / 8 GB: the master JVM is -Xms3072m -Xmx4096m, so a 4 GB box
+  # 4 vCPU / 8 GB: the master heap is up to 3.8 GiB, so a 4 GB box
   # (c7i-flex.large) would OOM. xlarge keeps parity with the prior c5d.xlarge
   # while CPU stays trivially idle (p95 < 2%). On-demand ~$0.17/hr.
   on_demand_instance_type = "c7i-flex.xlarge"

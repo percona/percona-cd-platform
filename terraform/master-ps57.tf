@@ -12,7 +12,7 @@
 # ps57-specific deltas vs ps80: region eu-central-1 (ps80 us-west-2); a fresh
 # VPC at 10.157.0.0/22 because the live CFN VPC (10.177.0.0/22) collides with
 # pxc + cloud and cannot peer to the EKS hub; a non-deprecated AL2023 AMI; a
-# smaller m7i-flex.large (2 vCPU / 8 GB, the floor for the master's -Xmx4096m
+# smaller m7i-flex.large (2 vCPU / 8 GB, the floor for the master's 3.8 GiB
 # heap); and the retained 100 GiB gp2 data volume imported in eu-central-1b.
 module "ps57" {
   source    = "./modules/jenkins-master"
@@ -40,7 +40,7 @@ module "ps57" {
 
   # On-demand to end the spot reclamations (ps80 rationale). m7i-flex.large is
   # 2 vCPU / 8 GB: matches the prior m5a.large footprint and clears the master
-  # JVM (-Xms3072m -Xmx4096m); a 4 GB box (c7i-flex.large) would OOM.
+  # JVM (heap up to half of memory). A 4 GB box (c7i-flex.large) would OOM.
   purchasing_option       = "on-demand"
   on_demand_instance_type = "m7i-flex.large"
 

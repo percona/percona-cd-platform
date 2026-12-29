@@ -18,7 +18,7 @@
 #     10.220.0.0/16 or any peered master), so the live VPC/subnets are imported,
 #     not recreated (the ps3 precedent, not the ps57 re-CIDR).
 #   - on-demand m7i-flex.large (2 vCPU / 8 GB): matches the prior m4.large and
-#     clears the master JVM (-Xms3072m); CPU is trivially idle.
+#     clears the master JVM (heap up to 3.8 GiB). CPU is trivially idle.
 #   - retained 250 GiB gp2 data volume (vol-08cacafbce3ce7fdd) in us-west-2b, so
 #     ebs_type=gp2 (not the module default gp3) and az_index=1 (us-west-2b) for a
 #     zero-diff import and to land the instance in the volume's AZ (EBS is AZ-bound).
@@ -51,7 +51,7 @@ module "pxb" {
 
   # On-demand to end the spot reclamations (ps80/ps57 rationale). m7i-flex.large
   # is 2 vCPU / 8 GB: matches the prior m4.large footprint and clears the master
-  # JVM (-Xms3072m); a 4 GB box (c7i-flex.large) would OOM.
+  # JVM (heap up to 3.8 GiB). A 4 GB box (c7i-flex.large) would OOM.
   purchasing_option       = "on-demand"
   on_demand_instance_type = "m7i-flex.large"
 
