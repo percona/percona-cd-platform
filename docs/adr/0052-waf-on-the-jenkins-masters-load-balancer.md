@@ -15,6 +15,7 @@
 - Three AWS managed rule groups: the IP reputation list, the known bad inputs rule set and the common rule set.
 - One rate rule per source address on requests that carry a Basic login, 100 requests in 5 minutes. A browser session uses a cookie after the GitHub sign-in, so the rule sees API clients only.
 - Every rule starts in count mode. A counted request passes, and the rule records that it matched.
+- The samples and logs of the ACL show `REDACTED` for the headers and query arguments that sign a user in.
 - OpenTofu creates the ACL. The AWS Load Balancer Controller attaches it through the `wafv2-acl-name` annotation of the jenkins-ingress chart, so the controller stays the only owner of the load balancer settings.
 
 ## Rollout
