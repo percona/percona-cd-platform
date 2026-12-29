@@ -10,6 +10,8 @@ shared HTTPS listener, so the ALB sends it for every host of the group,
 ps3 included. It also renders identically on every Ingress here.
 deletion_protection.enabled=true keeps the controller and the AWS API from
 deleting the ALB while the annotation is in place.
+The wafv2-acl-name annotation attaches the web ACL of ADR 0052 to the ALB.
+It also renders identically on every Ingress here.
 */}}
 {{- range .Values.hosts }}
 apiVersion: networking.k8s.io/v1
@@ -31,6 +33,9 @@ metadata:
     alb.ingress.kubernetes.io/load-balancer-attributes: deletion_protection.enabled=true,idle_timeout.timeout_seconds={{ $.Values.ingress.idleTimeoutSeconds }},access_logs.s3.enabled=true,access_logs.s3.bucket={{ $.Values.ingress.accessLogs.bucket }},access_logs.s3.prefix={{ $.Values.ingress.accessLogs.prefix }}
     {{- else }}
     alb.ingress.kubernetes.io/load-balancer-attributes: deletion_protection.enabled=true,idle_timeout.timeout_seconds={{ $.Values.ingress.idleTimeoutSeconds }}
+    {{- end }}
+    {{- with $.Values.ingress.wafv2AclName }}
+    alb.ingress.kubernetes.io/wafv2-acl-name: {{ . }}
     {{- end }}
 spec:
   ingressClassName: alb
