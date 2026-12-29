@@ -1,0 +1,40 @@
+{{/*
+Deny the SAML provider endpoints at the ALB. Authentik is a SAML service
+provider to JumpCloud and an OIDC provider to the internal apps. No SAML
+provider is configured, so nothing legitimate calls /application/saml/.
+The JumpCloud login returns to /source/saml/, which this rule does not match.
+
+A separate Ingress in the same ALB group, ordered ahead of the host rule
+(default group.order 0), answers a fixed 403. The leading wildcard also covers
+double-slash variants. Delete this template before adding a SAML provider.
+*/}}
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: authentik-deny-saml-provider
+  namespace: {{ .Release.Namespace }}
+  annotations:
+    alb.ingress.kubernetes.io/group.name: jenkins-cd
+    alb.ingress.kubernetes.io/group.order: "-10"
+    alb.ingress.kubernetes.io/scheme: internet-facing
+    alb.ingress.kubernetes.io/target-type: ip
+    alb.ingress.kubernetes.io/listen-ports: '[{"HTTPS":443}]'
+    alb.ingress.kubernetes.io/ssl-redirect: "443"
+    alb.ingress.kubernetes.io/ssl-policy: ELBSecurityPolicy-TLS13-1-2-Res-PQ-2025-09
+    alb.ingress.kubernetes.io/actions.deny-saml-provider: >-
+      {"type":"fixed-response","fixedResponseConfig":{"contentType":"text/plain","statusCode":"403","messageBody":"Forbidden"}}
+    # The auth host record stays owned by the primary Ingress.
+    external-dns.alpha.kubernetes.io/ingress-hostname-source: annotation-only
+spec:
+  ingressClassName: alb
+  rules:
+    - host: {{ .Values.host }}
+      http:
+        paths:
+          - path: /*application/saml*
+            pathType: ImplementationSpecific
+            backend:
+              service:
+                name: deny-saml-provider
+                port:
+                  name: use-annotation
