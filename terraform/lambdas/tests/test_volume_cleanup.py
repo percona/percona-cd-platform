@@ -183,3 +183,34 @@ def test_in_use_volume_ignored(volume_cleanup, monkeypatch):
             result = volume_cleanup.lambda_handler({}, None)
         assert vid not in _deleted_ids(result)
         assert _exists(PRIMARY, vid)
+
+
+@pytest.mark.parametrize("value", ["", "yes", "0", "fasle", "no"])
+def test_unexpected_dry_run_value_keeps_the_dry_run(volume_cleanup, monkeypatch, value):
+    monkeypatch.setenv("DRY_RUN", value)
+    monkeypatch.setenv("REGIONS", "us-east-1")
+    with mock_aws():
+        assert volume_cleanup.lambda_handler({}, None)["dry_run"] is True
+
+
+@pytest.mark.parametrize("value", ["false", "False", " false "])
+def test_explicit_false_arms_the_reaper(volume_cleanup, monkeypatch, value):
+    monkeypatch.setenv("DRY_RUN", value)
+    monkeypatch.setenv("REGIONS", "us-east-1")
+    with mock_aws():
+        assert volume_cleanup.lambda_handler({}, None)["dry_run"] is False
+
+
+@pytest.mark.parametrize("value", ["0", "-5", "abc", "", "1.5"])
+def test_invalid_min_age_falls_back_to_default(volume_cleanup, monkeypatch, value):
+    """Zero or a negative floor would make every detached volume deletable the
+    moment it detaches."""
+    monkeypatch.setenv("DRY_RUN", "false")
+    monkeypatch.setenv("MIN_AGE_HOURS", value)
+    monkeypatch.setenv("REGIONS", PRIMARY)
+    with mock_aws():
+        vid = _mk(PRIMARY, YOUNG)
+        with freeze_time(NOW):
+            result = volume_cleanup.lambda_handler({}, None)
+        assert vid not in _deleted_ids(result)
+        assert _exists(PRIMARY, vid)

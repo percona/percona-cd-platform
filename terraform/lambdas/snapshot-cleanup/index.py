@@ -31,8 +31,9 @@ outside the CSI class.
 Environment (read at invocation, so a Terraform ``DRY_RUN`` flip is a plain
 apply, and tests can pin values deterministically):
 
-* ``DRY_RUN``        -- ``"true"``/``"false"`` (default ``"true"``: safe; the
-  Terraform instantiation sets it explicitly)
+* ``DRY_RUN``        -- only ``"false"`` (any case) arms the delete. Unset,
+  empty or any other value keeps the dry run. The Terraform instantiation sets
+  it explicitly
 * ``RETENTION_DAYS`` -- int (default ``14``; non-numeric values fall back to 14)
 * ``KEEP_COUNT``     -- int (default ``14``; non-numeric values fall back to 14)
 * ``REGIONS``        -- CSV of regions (default ``us-east-1`` only: the CSI
@@ -170,7 +171,7 @@ def _process_region(
 
 
 def lambda_handler(event: dict[str, Any] | None, context: Any) -> dict[str, Any]:
-    dry_run: bool = os.environ.get("DRY_RUN", "true").lower() == "true"
+    dry_run: bool = os.environ.get("DRY_RUN", "true").strip().lower() != "false"
     retention_days: int = _retention_days()
     keep_count: int = _keep_count()
     cutoff: datetime = datetime.now(timezone.utc) - timedelta(days=retention_days)

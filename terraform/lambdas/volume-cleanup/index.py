@@ -18,9 +18,11 @@ crashed on volumes with no tags. This port:
 Environment (read at invocation, so a Terraform ``DRY_RUN`` flip is a plain
 apply, and tests can pin values deterministically):
 
-* ``DRY_RUN``        -- ``"true"``/``"false"`` (default ``"true"``: safe; the
-  Terraform instantiation sets it explicitly)
-* ``MIN_AGE_HOURS``  -- int (default ``24``; non-numeric values fall back to 24)
+* ``DRY_RUN``        -- only ``"false"`` (any case) arms the delete. Unset,
+  empty or any other value keeps the dry run. The Terraform instantiation sets
+  it explicitly
+* ``MIN_AGE_HOURS``  -- int (default ``24``; non-numeric and
+  non-positive values fall back to 24)
 * ``REGIONS``        -- CSV of regions (default the 8-region list below; also
   lets tests bound the scan to one region)
 """
@@ -60,10 +62,13 @@ def _regions() -> list[str]:
 def _min_age_hours() -> int:
     raw = os.environ.get("MIN_AGE_HOURS", str(DEFAULT_MIN_AGE_HOURS))
     try:
-        return int(raw)
+        hours = int(raw)
     except ValueError:
+        hours = 0
+    if hours <= 0:
         logger.error(f"Invalid MIN_AGE_HOURS '{raw}'; falling back to {DEFAULT_MIN_AGE_HOURS}")
         return DEFAULT_MIN_AGE_HOURS
+    return hours
 
 
 def _tags(volume: Any) -> dict[str, str]:
@@ -113,7 +118,7 @@ def _process_region(
 
 
 def lambda_handler(event: dict[str, Any] | None, context: Any) -> dict[str, Any]:
-    dry_run: bool = os.environ.get("DRY_RUN", "true").lower() == "true"
+    dry_run: bool = os.environ.get("DRY_RUN", "true").strip().lower() != "false"
     min_age_hours: int = _min_age_hours()
     cutoff: datetime = datetime.now(timezone.utc) - timedelta(hours=min_age_hours)
 

@@ -46,12 +46,14 @@ Changes vs the inline CloudFormation version:
 
 Environment:
 
-* ``DRY_RUN``                  -- ``"true"``/``"false"`` (default ``"true"``: safe)
+* ``DRY_RUN``                  -- only ``"false"`` (any case) arms the reaper.
+  Unset, empty or malformed values stay in dry-run
 * ``EKS_SKIP_PATTERN``         -- regex of cluster names to spare (default ``"pe-.*"``)
 * ``MOLECULE_BILLING_PATTERN`` -- regex on ``iit-billing-tag`` identifying
   age-bounded molecule instances (default ``".*_package_testing$"``; invalid
   regex disables the age-bound, never the rest of the reaper)
-* ``MOLECULE_MAX_AGE_HOURS``   -- age bound for matches (default ``"7"``)
+* ``MOLECULE_MAX_AGE_HOURS``   -- age bound for matches (default ``"7"``;
+  non-numeric and non-positive values fall back to 7)
 * ``REGIONS``                  -- CSV to scan; default = every region from
   ``describe_regions()`` (the CSV also lets tests bound the scan)
 """
@@ -73,9 +75,14 @@ logger.setLevel("INFO")
 TerminatedInfo = dict[str, Any]
 SkippedInfo = dict[str, str]
 
+DEFAULT_MOLECULE_MAX_AGE_HOURS: float = 7
+# A ten-digit unix epoch typed with a decimal part. Shorter decimals such as the
+# version "8.4" are categories, reading them as an epoch would expire them.
+DECIMAL_EPOCH = re.compile(r"(\d{10})\.\d*")
+
 
 def _dry_run() -> bool:
-    return os.environ.get("DRY_RUN", "true").lower() == "true"
+    return os.environ.get("DRY_RUN", "true").strip().lower() != "false"
 
 
 def _eks_skip_pattern() -> str:
@@ -95,7 +102,15 @@ def _molecule_re() -> re.Pattern[str] | None:
 
 
 def _molecule_max_age_seconds() -> int:
-    return int(float(os.environ.get("MOLECULE_MAX_AGE_HOURS", "7")) * 3600)
+    raw = os.environ.get("MOLECULE_MAX_AGE_HOURS", str(DEFAULT_MOLECULE_MAX_AGE_HOURS))
+    try:
+        seconds = int(float(raw) * 3600)
+    except (ValueError, OverflowError):
+        seconds = 0
+    if seconds <= 0:
+        logger.error(f"Invalid MOLECULE_MAX_AGE_HOURS '{raw}'; falling back to {DEFAULT_MOLECULE_MAX_AGE_HOURS}")
+        return int(DEFAULT_MOLECULE_MAX_AGE_HOURS * 3600)
+    return seconds
 
 
 def _regions() -> list[str]:
@@ -124,8 +139,9 @@ def has_valid_billing_tag(tags_dict: dict[str, str]) -> bool:
     tag_value = tags_dict.get("iit-billing-tag")
     if not tag_value:
         return False
+    decimal_epoch = DECIMAL_EPOCH.fullmatch(tag_value.strip())
     try:
-        exp = int(tag_value)
+        exp = int(decimal_epoch.group(1) if decimal_epoch else tag_value)
     except ValueError:
         logger.info(f"Valid billing tag category: {tag_value}")
         return True
@@ -318,12 +334,12 @@ def cleanup_failed_stack(stack_name: str, region: str) -> bool:
     try:
         cfn = boto3.client("cloudformation", region_name=region)
         ec2 = boto3.client("ec2", region_name=region)
-        events = cfn.describe_stack_events(StackName=stack_name)
         failed: dict[str, dict[str, Any]] = {}
-        for ev in events["StackEvents"]:
-            if ev.get("ResourceStatus") == "DELETE_FAILED":
-                lid = ev["LogicalResourceId"]
-                failed.setdefault(lid, {"Type": ev["ResourceType"], "PhysicalId": ev.get("PhysicalResourceId")})
+        for page in cfn.get_paginator("describe_stack_events").paginate(StackName=stack_name):
+            for ev in page["StackEvents"]:
+                if ev.get("ResourceStatus") == "DELETE_FAILED":
+                    lid = ev["LogicalResourceId"]
+                    failed.setdefault(lid, {"Type": ev["ResourceType"], "PhysicalId": ev.get("PhysicalResourceId")})
         if not failed:
             return True
         logger.info(f"Cleaning {len(failed)} failed resources for {stack_name}")
@@ -427,6 +443,7 @@ def process_region(
                 continue
 
             if should_terminate(instance, molecule_re, molecule_max_age_s):
+                request_tags: dict[str, str] | None = None
                 if "iit-billing-tag" not in convert_tags_to_dict(instance.tags):
                     request_tags = spot_request_tags(instance, region, ec2_client)
                     if request_tags is None:
@@ -437,6 +454,13 @@ def process_region(
                         logger.info(f"{instance.id} carries its billing tag on its spot request, skip")
                         skipped.append({"id": instance.id, "reason": "spot request billing tag"})
                         continue
+                # TOCTOU guard: a valid billing tag may have been added since the region scan. Re-read
+                # the instance before the first change, the spot request cancel included.
+                instance.reload()
+                if not should_terminate(instance, molecule_re, molecule_max_age_s, request_tags):
+                    logger.info(f"{instance.id} acquired a valid billing tag since scan, skip")
+                    skipped.append({"id": instance.id, "reason": "billing tag added since scan"})
+                    continue
                 # A persistent spot request relaunches the moment its instance dies, so cancel it first.
                 cancelled_request, spot_error = cancel_persistent_spot_request(instance, region, dry_run, ec2_client)
                 if spot_error:
