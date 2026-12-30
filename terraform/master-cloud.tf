@@ -35,7 +35,8 @@ module "cloud" {
   master_profile          = "eks_observability"
   ssh_allowed_cidrs       = local.master_ssh_allowed_cidrs
   engineer_roster         = local.master_ssh_engineer_roster
-  jenkins_package_version = "2.541.3"
+  jenkins_package_version = "2.580.3"
+  java_package            = "java-21-amazon-corretto-headless"
   # cloud workers have no S3 build cache: the CFN-era default named
   # cloud-build-cache, a bucket this account never created and that exists
   # today under a foreign AWS account. Granting on an externally-owned name
