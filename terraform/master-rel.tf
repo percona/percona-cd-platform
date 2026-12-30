@@ -46,10 +46,14 @@ module "rel" {
   # a reclaim-heavy zone. The master stays in eu-west-1b (az_index 1).
   extra_subnet_a = true
 
-  # On-demand to end the spot reclamations. c7i-flex.xlarge (4 vCPU / 8 GB)
-  # matches the prior c5a.xlarge footprint and clears the 4 GB JVM heap.
+  # On-demand to end the spot reclamations. m7i-flex.xlarge is 4 vCPU / 16 GB:
+  # release build consoles reach 2 GB, and a 4 GB heap ran out serving one.
   purchasing_option       = "on-demand"
-  on_demand_instance_type = "c7i-flex.xlarge"
+  on_demand_instance_type = "m7i-flex.xlarge"
+
+  # Heap as a share of host memory, about 9 GiB of 16. The rest stays free for
+  # off-heap memory and the OS.
+  jvm_memory_opts = "-XX:MaxRAMPercentage=60 -XX:InitialRAMPercentage=20 -Xss4m -XX:+UseG1GC"
 
   # Distinct LT name so the module's launch template can coexist with the
   # CFN-created master template during the cutover (no name collision,
