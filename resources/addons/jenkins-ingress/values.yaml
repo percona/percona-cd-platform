@@ -109,13 +109,6 @@ hosts:
     upstreamScheme: http
     upstreamPort: 8080
     upstreamHostHeader: pmm.cd.percona.com
-  - name: cloud-staging
-    # TEMPORARY staging copy of cloud for the 2.568.3 upgrade
-    # (terraform/master-cloud-staging.tf). Remove with it.
-    upstream: jenkins-cloud-staging.jenkins-ingress.svc.cluster.local
-    upstreamScheme: http
-    upstreamPort: 8080
-    upstreamHostHeader: cloud-staging.cd.percona.com
   - name: pg
     # EndpointSlice kept in sync with the live pg master private IP by the
     # jenkins-endpoint-reconciler over the eu-central-1 <-> us-east-1 peering.

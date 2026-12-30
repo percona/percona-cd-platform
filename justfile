@@ -621,7 +621,6 @@ _ssm-resolve inst:
       pg)    region=eu-central-1; tag=jenkins-pg ;;
       rel)   region=eu-west-1;    tag=jenkins-rel ;;
       cloud) region=eu-west-1;    tag=jenkins-cloud ;;
-      cloud-staging) region=eu-west-1;    tag=jenkins-cloud-staging ;;
       ps3)   echo "ps3 is in-cluster: use just ssh ps3 (kubectl exec into jenkins-ps3-k8s-0)" >&2; exit 2 ;;
       *)     echo "unknown instance '{{inst}}'" >&2; exit 2 ;;
     esac
@@ -682,19 +681,6 @@ ssm inst: _require-aws-profile
 # masters; kubectl exec runs it as the container user (jenkins, not root) on
 # in-cluster ones. Prints status, stdout and stderr.
 # Usage: just ssm-run pmm 'systemctl status jenkins | head -5'
-# Print a staging copy's staging-admin password (SSM SecureString, terraform/staging-admin.tf)
-staging-password inst: _require-aws-profile
-    #!/usr/bin/env bash
-    set -euo pipefail
-    inst="{{inst}}"
-    inst="${inst%-staging}"
-    case "$inst" in
-      pmm|psmdb|pg|rel|cloud) ;;
-      *) echo "unknown staging copy '{{inst}}' (pmm, psmdb, pg, rel, cloud)" >&2; exit 2 ;;
-    esac
-    aws ssm get-parameter --region us-east-1 --name "/percona-ci-platform/jenkins-staging/${inst}/admin-password" \
-      --with-decryption --query Parameter.Value --output text
-
 ssm-run inst cmd: _require-aws-profile
     #!/usr/bin/env bash
     set -euo pipefail

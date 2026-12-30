@@ -63,11 +63,6 @@ hosts:
     region: us-east-2
     tag: jenkins-pmm-amzn2
     port: 8080
-  - name: cloud-staging
-    # TEMPORARY staging copy of cloud (terraform/master-cloud-staging.tf).
-    region: eu-west-1
-    tag: jenkins-cloud-staging
-    port: 8080
   - name: pg
     region: eu-central-1
     tag: jenkins-pg
