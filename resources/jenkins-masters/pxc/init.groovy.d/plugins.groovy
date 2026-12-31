@@ -3,7 +3,7 @@ import java.util.logging.Logger
 def logger = Logger.getLogger("")
 def installed = false
 def initialized = false
-def pluginParameter="ec2 aws-sqs compress-buildlog google-login jobConfigHistory matrix-auth ssh-slaves template-project warnings-ng ws-cleanup"
+def pluginParameter="ec2 aws-sqs compress-buildlog jobConfigHistory matrix-auth ssh-slaves template-project warnings-ng ws-cleanup"
 def plugins = pluginParameter.split()
 logger.info("" + plugins)
 def instance = Jenkins.getInstance()
