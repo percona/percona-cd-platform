@@ -28,10 +28,10 @@ jenkins:
       # warnings-ng, PR #546), the 2026-12-09 ones (git, git-client,
       # github-branch-source, pipeline-input-step, email-ext,
       # generic-webhook-trigger, PR #676) and forces
-      # apache-httpcomponents-client-5-api. Ten unused plugins are left out
-      # (PR #702).
+      # apache-httpcomponents-client-5-api. Ten unused plugins (PR #702) and
+      # five unused sign-in plugins (PR #704) are left out.
       # Core is LTS 2.580.3 (PR #518) with configuration-as-code 2151 (PR #644).
-      tag: "2.580.3-6312b44ecb09dd774d9b46a1e36b0471762827ee"
+      tag: "2.580.3-7052b52e0da75c6bfd2d0118634c14aacace4a7d"
       pullPolicy: IfNotPresent
 
     # Plugins are BAKED into the image (community via plugins.txt; the 2 Percona
