@@ -9,7 +9,6 @@ apache-httpcomponents-client-5-api:5.6.4-204.vfa_29df89ffcf
 asm-api:9.11-224.v369c884f7a_a_b_
 atlassian-jira-software-cloud:2.0.15
 authentication-tokens:1.144.v5ff4a_5ec5c33
-authorize-project:2.0.0
 aws-credentials:265.v8422a_f384cd9
 aws-java-sdk:1.12.780-480.v4a_0819121a_9e
 aws-java-sdk-api-gateway:1.12.780-480.v4a_0819121a_9e
@@ -126,7 +125,6 @@ github-api:1.330-492.v3941a_032db_2a_
 github-branch-source:1989.v8b_98b_d4859b_7
 github-oauth:685.v53b_070455063
 github-scm-trait-notification-context:45.v8ef831829589
-google-login:109.v022b_cf87b_e5b_
 gradle:2.20.1253.vc116f0763a_eb_
 groovy-label-assignment:1.2.0
 gson-api:2.14.0-201.v8eefe5515533
@@ -161,7 +159,6 @@ json-api:20260814-226.v20f9685d642c
 json-path-api:3.0.0-218.vcd4dd1355de2
 jsoup:1.23.2-106.v1161f282b_eb_f
 junit:1442.vb_b_a_467df2767
-ldap:807.809.vd3a_4e5e4ec98
 lockable-resources:1438.v3c0f8c9e2060
 logstash:2.5.0221.vdb_e90c1e47d8
 mailer:534.v1b_36f5864073
@@ -183,7 +180,6 @@ nodelabelparameter:851.vd94e5048d321
 okhttp-api:4.12.0-195.vc02552c04ffd
 opentelemetry-api:1.49.0.94.v5fc5325d5e7a_
 oss-symbols-api:442.v99039087229b_
-pam-auth:1.12
 parameterized-scheduler:378.va_234d1c44456
 parameterized-trigger:873.v8b_e37dd8418f
 pipeline-build-step:584.vdb_a_2cc3a_d07a_
@@ -212,7 +208,6 @@ rebuild:338.va_0a_b_50e29397
 remote-file:1.24
 resource-disposer:0.25
 run-condition:276.v97298f3a_cd51
-saml:4.595.vec7523b_5d543
 scm-api:728.vc30dcf7a_0df5
 script-security:1436.v1082791135e4
 slack:795.v4b_9705b_e6d47
