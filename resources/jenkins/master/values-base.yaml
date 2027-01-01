@@ -24,14 +24,15 @@ jenkins:
       # forks hetzner-cloud 103.percona.33 (PR #488: location-only Hetzner API,
       # Commons Lang 3) + ec2 5.24.percona.4, and ec2-fleet 4.2.3.539 aligning ps3
       # with the EC2 masters (PR #128). It also carries the 2026-09-16 advisory
-      # fixes (script-security, pipeline-groovy-lib, workflow-multibranch, gradle,
+      # fixes (script-security, pipeline-groovy-lib, workflow-multibranch,
       # warnings-ng, PR #546), the 2026-12-09 ones (git, git-client,
       # github-branch-source, pipeline-input-step, email-ext,
       # generic-webhook-trigger, PR #676) and forces
-      # apache-httpcomponents-client-5-api. Ten unused plugins (PR #702) and
-      # five unused sign-in plugins (PR #704) are left out.
+      # apache-httpcomponents-client-5-api. Ten unused plugins (PR #702),
+      # five unused sign-in plugins (PR #704) and 60 more unused plugins (PR #707)
+      # are left out.
       # Core is LTS 2.580.3 (PR #518) with configuration-as-code 2151 (PR #644).
-      tag: "2.580.3-7052b52e0da75c6bfd2d0118634c14aacace4a7d"
+      tag: "2.580.3-2eddb3751007b8b26deb6751d8312ea6516f73e7"
       pullPolicy: IfNotPresent
 
     # Plugins are BAKED into the image (community via plugins.txt; the 2 Percona
