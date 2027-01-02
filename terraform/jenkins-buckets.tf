@@ -92,14 +92,21 @@ import {
   id       = "ps-build-cache"
 }
 
-# Pipelines still upload with public-read object ACLs, so block_public_acls
-# stays off until they stop. ignore_public_acls keeps every object private.
-#trivy:ignore:AVD-AWS-0086
+# Object ACLs are off. An upload that sets one is refused.
+resource "aws_s3_bucket_ownership_controls" "ps_build_cache" {
+  provider = aws.us-east-2
+  bucket   = aws_s3_bucket.ps_build_cache.id
+
+  rule {
+    object_ownership = "BucketOwnerEnforced"
+  }
+}
+
 resource "aws_s3_bucket_public_access_block" "ps_build_cache" {
   provider = aws.us-east-2
   bucket   = aws_s3_bucket.ps_build_cache.id
 
-  block_public_acls       = false
+  block_public_acls       = true
   block_public_policy     = true
   ignore_public_acls      = true
   restrict_public_buckets = true
@@ -401,14 +408,21 @@ import {
   id       = "pxc-build-cache"
 }
 
-# Pipelines still upload with public-read object ACLs, so block_public_acls
-# stays off until they stop. ignore_public_acls keeps every object private.
-#trivy:ignore:AVD-AWS-0086
+# Object ACLs are off. An upload that sets one is refused.
+resource "aws_s3_bucket_ownership_controls" "pxc_build_cache" {
+  provider = aws.us-west-2
+  bucket   = aws_s3_bucket.pxc_build_cache.id
+
+  rule {
+    object_ownership = "BucketOwnerEnforced"
+  }
+}
+
 resource "aws_s3_bucket_public_access_block" "pxc_build_cache" {
   provider = aws.us-west-2
   bucket   = aws_s3_bucket.pxc_build_cache.id
 
-  block_public_acls       = false
+  block_public_acls       = true
   block_public_policy     = true
   ignore_public_acls      = true
   restrict_public_buckets = true
@@ -543,14 +557,21 @@ import {
   id       = "pxb-build-cache"
 }
 
-# Some pipelines still upload with public-read object ACLs, so block_public_acls
-# stays off until they stop. ignore_public_acls keeps every object private.
-#trivy:ignore:AVD-AWS-0086
+# Object ACLs are off. An upload that sets one is refused.
+resource "aws_s3_bucket_ownership_controls" "pxb_build_cache" {
+  provider = aws.us-west-2
+  bucket   = aws_s3_bucket.pxb_build_cache.id
+
+  rule {
+    object_ownership = "BucketOwnerEnforced"
+  }
+}
+
 resource "aws_s3_bucket_public_access_block" "pxb_build_cache" {
   provider = aws.us-west-2
   bucket   = aws_s3_bucket.pxb_build_cache.id
 
-  block_public_acls       = false
+  block_public_acls       = true
   block_public_policy     = true
   ignore_public_acls      = true
   restrict_public_buckets = true
